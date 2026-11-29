@@ -35,7 +35,7 @@ Tuân thủ: không có chữ "free" trong name/subtitle, không tên thương h
 ### 2.2 App Privacy và Age Rating (ASC UI)
 
 - [ ] App Privacy: chọn **Data Not Collected** (không tài khoản, không analytics, không SDK ngoài). Chỉ chọn khi build thật đúng như vậy; privacy manifest `NSPrivacyTracking = false`.
-- [ ] Privacy Policy URL đã trỏ `https://apps-site-six.vercel.app/apps/roll36/privacy`; kiểm tra trang public và nêu rõ: ảnh nằm trên máy, xóa app là mất ảnh.
+- [ ] Privacy Policy URL đã trỏ `https://iletai.dev/apps/roll36/privacy`; kiểm tra trang public và nêu rõ: ảnh nằm trên máy, xóa app là mất ảnh.
 - [ ] Age rating **4+**. Trả lời bảng câu hỏi mới: không nội dung nhạy cảm, không quảng cáo (app không có ad SDK), không web truy cập tự do, không UGC chia sẻ, có giao dịch trong app (IAP không phải loot box/gambling).
 - [ ] Export compliance: `ITSAppUsesNonExemptEncryption = false` (kiểm tra Info.plist).
 
@@ -117,7 +117,7 @@ GitHub `iletai/roll36` (private): default `develop`, protection trên `develop`/
 ## Trạng thái cuối (2026-11-15)
 
 Đã xong (kiểm chứng bằng ASC API, `scripts/asc/verify_iaps.rb`):
-- Landing/privacy/support live: https://apps-site-six.vercel.app/apps/roll36
+- Landing/privacy/support live: https://iletai.dev/apps/roll36
 - Record Prod: metadata vi/en, 5 screenshot 6.9" mỗi ngôn ngữ, Age Rating 4+, App Privacy "Data Not Collected" (đã Publish), giá Free, 175 nước, Content Rights, App Review contact, phát hành thủ công, build 1.0.0 (1) đã gắn.
 - 42 IAP (14 × 3 record): giá USD, 175 nước, vi + en-US, screenshot review.
 - TestFlight: nhóm Internal trên Dev (2 build) và Staging (1 build) với tester là chủ tài khoản, Test Information đã điền.

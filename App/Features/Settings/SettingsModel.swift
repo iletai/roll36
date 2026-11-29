@@ -3,8 +3,8 @@ import Observation
 
 /// Single place for the legal URLs. Base is `fastlane/metadata/en-US/privacy_url.txt`; terms is its sibling path.
 enum LegalLinks {
-    static let privacy = URL(string: "https://apps-site-six.vercel.app/apps/roll36/privacy")
-    static let terms = URL(string: "https://apps-site-six.vercel.app/apps/roll36/terms")
+    static let privacy = URL(string: "https://iletai.dev/apps/roll36/privacy")
+    static let terms = URL(string: "https://iletai.dev/apps/roll36/terms")
 }
 
 /// Camera preference options persisted via `@AppStorage`.

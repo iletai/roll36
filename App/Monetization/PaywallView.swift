@@ -7,8 +7,8 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var flow = PurchaseFlow()
 
-    private static let termsURL = URL(string: "https://apps-site-six.vercel.app/apps/roll36/terms")
-    private static let privacyURL = URL(string: "https://apps-site-six.vercel.app/apps/roll36/privacy")
+    private static let termsURL = URL(string: "https://iletai.dev/apps/roll36/terms")
+    private static let privacyURL = URL(string: "https://iletai.dev/apps/roll36/privacy")
 
     /// A stock worth offering on its own: known, paid and not yet owned.
     private var highlighted: FilmProfile? {
