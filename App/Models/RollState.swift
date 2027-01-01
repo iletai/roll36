@@ -24,6 +24,12 @@ extension Roll {
         return .active(remaining: capacity - shots.count)
     }
 
+    /// False once the roll was deleted; nothing else may be read from it then.
+    var isAlive: Bool { modelContext != nil && !isDeleted }
+
+    /// One after the last frame, also when a frame in between was deleted.
+    var nextIndex: Int { (shots.map(\.index).max() ?? -1) + 1 }
+
     var isFull: Bool { shots.count >= capacity }
 
     func readyAt() -> Date? {

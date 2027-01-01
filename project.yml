@@ -72,6 +72,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # Store page for update prompts / share links; empty until the ASC record exists.
         APP_STORE_URL: $(APP_STORE_URL)
+        # The version check reads one file of this microCMS project; without the key it never asks.
+        MICROCMS_SERVICE: roll36
+        MICROCMS_API_KEY: $(MICROCMS_API_KEY)
         # dev | staging | prod, read by AppConfiguration.environment.
         APP_ENV: $(APP_ENV)
         UISupportedInterfaceOrientations:

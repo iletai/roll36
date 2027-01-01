@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 
 enum AppSchema {
@@ -15,6 +16,7 @@ enum AppSchema {
 }
 
 @MainActor
+@Observable
 final class RollRepository {
     enum RollError: Error { case rollFull, notExposed, developingLimitReached }
 
@@ -23,6 +25,8 @@ final class RollRepository {
 
     private let context: ModelContext
     private let imageStore: ImageStore
+    /// Goes up when rolls were deleted, so screens that hold one let go of it.
+    private(set) var wipes = 0
 
     init(context: ModelContext, imageStore: ImageStore) {
         self.context = context
@@ -31,6 +35,10 @@ final class RollRepository {
 
     func currentRoll() throws -> Roll? {
         try fetchRolls().first { if case .active = $0.state() { true } else { false } }
+    }
+
+    func roll(id: UUID) throws -> Roll? {
+        try context.fetch(FetchDescriptor<Roll>(predicate: #Predicate { $0.id == id })).first
     }
 
     /// `capacity` defaults to the stock's own frame count (24 or 36 exposures).
@@ -42,9 +50,14 @@ final class RollRepository {
         return roll
     }
 
-    func appendShot(jpeg: Data, to roll: Roll) async throws -> Shot {
-        guard case .active = roll.state() else { throw RollError.rollFull }
-        let shot = try await store(jpeg: jpeg, index: roll.shots.count, isImported: false, stockID: nil)
+    func appendShot(jpeg: Data, to roll: Roll, takenAt: Date = .now) async throws -> Shot {
+        guard roll.isAlive, case .active = roll.state() else { throw RollError.rollFull }
+        let shot = try await store(jpeg: jpeg, index: roll.nextIndex, isImported: false, stockID: nil, takenAt: takenAt)
+        guard roll.isAlive else { // deleted while the file was being written
+            context.delete(shot)
+            await imageStore.delete([shot.imageFilename, shot.thumbnailFilename])
+            throw RollError.rollFull
+        }
         shot.roll = roll
         if roll.isFull { roll.finishedAt = .now }
         try await save(removing: shot)
@@ -99,7 +112,7 @@ final class RollRepository {
 
     func appendImport(jpeg: Data, stockID: String) async throws -> Shot {
         let roll = try importRoll()
-        let shot = try await store(jpeg: jpeg, index: roll.shots.count, isImported: true, stockID: stockID)
+        let shot = try await store(jpeg: jpeg, index: roll.nextIndex, isImported: true, stockID: stockID, takenAt: .now)
         shot.roll = roll
         try await save(removing: shot)
         return shot
@@ -107,9 +120,8 @@ final class RollRepository {
 
     func delete(_ roll: Roll) async throws {
         let files = roll.shots.flatMap { [$0.imageFilename, $0.thumbnailFilename] }
-        // Delete files before removing the model: if context.save fails the files are still orphaned but
-        // the model is intact, and the orphan cleanup will reclaim them. If we deleted the model first and
-        // file deletion failed, we'd lose the reference to retry.
+        wipes += 1
+        // The pictures go last: should saving fail, the roll still has all of them.
         context.delete(roll)
         try context.save()
         await imageStore.delete(files)
@@ -117,13 +129,14 @@ final class RollRepository {
 
     /// Removes every file in the Frames directory that is not referenced by any Shot. Safe to call at launch.
     func cleanupOrphans() async {
-        let descriptor = FetchDescriptor<Shot>()
-        let shots = (try? context.fetch(descriptor)) ?? []
+        // A failed read must never look like "no picture belongs to anything".
+        guard let shots = try? context.fetch(FetchDescriptor<Shot>()) else { return }
         let referenced = Set(shots.flatMap { [$0.imageFilename, $0.thumbnailFilename] })
         await imageStore.cleanupOrphans(referenced: referenced)
     }
 
     func deleteAll() async throws {
+        wipes += 1
         try context.delete(model: Roll.self)
         try context.delete(model: Shot.self)
         try context.save()
@@ -141,11 +154,11 @@ final class RollRepository {
     }
 
     /// Writes the files and inserts the shot; the caller links it to a roll and saves.
-    private func store(jpeg: Data, index: Int, isImported: Bool, stockID: String?) async throws -> Shot {
+    private func store(jpeg: Data, index: Int, isImported: Bool, stockID: String?, takenAt: Date) async throws -> Shot {
         let id = UUID()
         let names = try await imageStore.save(jpeg: jpeg, id: id)
         let shot = Shot(
-            id: id, index: index, imageFilename: names.image, thumbnailFilename: names.thumbnail,
+            id: id, index: index, capturedAt: takenAt, imageFilename: names.image, thumbnailFilename: names.thumbnail,
             isImported: isImported, stockID: stockID
         )
         context.insert(shot)

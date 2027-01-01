@@ -8,12 +8,13 @@ import SwiftUI
 /// portrait sensor (device x = normalized y, device y = 1 - normalized x). Size the view to the
 /// preview area only so taps outside it (shutter, chips) are untouched.
 struct FocusOverlay: View {
+    /// What the camera is set to (owned by the view model).
+    let bias: Double
     let onFocus: (CGPoint) -> Void
     let onExposureBias: (Double) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reticle: CGPoint?
-    @State private var bias = 0.0
     @State private var dragStartBias: Double?
     @State private var hideTask: Task<Void, Never>?
 
@@ -77,7 +78,6 @@ struct FocusOverlay: View {
     private func setBias(_ ev: Double) {
         let snapped = ExposureBias.snapped(ev)
         guard snapped != bias else { return }
-        bias = snapped
         Haptics.selection()
         onExposureBias(snapped)
     }

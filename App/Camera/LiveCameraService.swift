@@ -14,6 +14,10 @@ actor LiveCameraService: CameraService {
     private nonisolated let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
     private var device: AVCaptureDevice?
+    /// Knows how the phone is held, also while the screen stays upright.
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    /// 24 megapixels is plenty for film grain. 1.0 took the largest the sensor offers: 48, about 20 MB a frame.
+    private static let maxPixels = 25_000_000
     private var isConfigured = false
     private var wantsRunning = false
     private var isInterrupted = false
@@ -53,9 +57,10 @@ actor LiveCameraService: CameraService {
         settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
         settings.photoQualityPrioritization = .quality // multi-frame noise reduction; needs the output max set in configure()
         settings.flashMode = photoOutput.supportedFlashModes.contains(flashMode) ? flashMode : .off
-        // Portrait-only app: rotate the back camera's landscape sensor to upright.
-        if let connection = photoOutput.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
-            connection.videoRotationAngle = 90
+        // The screen never turns, the phone does: a picture taken sideways has to come out level.
+        let angle = rotation?.videoRotationAngleForHorizonLevelCapture ?? 90
+        if let connection = photoOutput.connection(with: .video) {
+            connection.videoRotationAngle = connection.isVideoRotationAngleSupported(angle) ? angle : 90
         }
 
         // The photo output holds its delegate weakly; keep it alive until the capture resolves.
@@ -143,13 +148,17 @@ actor LiveCameraService: CameraService {
         session.addInput(input)
         session.addOutput(photoOutput)
         photoOutput.maxPhotoQualityPrioritization = .quality
-        if let largest = device.activeFormat.supportedMaxPhotoDimensions.max(by: { $0.width * $0.height < $1.width * $1.height }) {
-            photoOutput.maxPhotoDimensions = largest
+        let sizes = device.activeFormat.supportedMaxPhotoDimensions.sorted { Self.pixels($0) < Self.pixels($1) }
+        if let size = sizes.last(where: { Self.pixels($0) <= Self.maxPixels }) ?? sizes.first {
+            photoOutput.maxPhotoDimensions = size
         }
         self.device = device
+        rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         isConfigured = true
         observeSession()
     }
+
+    private nonisolated static func pixels(_ size: CMVideoDimensions) -> Int { Int(size.width) * Int(size.height) }
 
     // shortcut: observers live as long as the service (one per app), so they are never removed.
     private func observeSession() {

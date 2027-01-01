@@ -23,4 +23,10 @@ struct FramingAidsTests {
         #expect(HorizonLevel.compute(roll: 10, pitch: 0).angle == -10)
         #expect(HorizonLevel.compute(roll: -25, pitch: 0).angle == 25)
     }
+
+    @Test func levelAlsoCountsWithThePhoneOnItsSide() {
+        #expect(HorizonLevel.compute(roll: 90, pitch: 0).isLevel)
+        #expect(HorizonLevel.compute(roll: -91, pitch: 0).isLevel)
+        #expect(!HorizonLevel.compute(roll: 45, pitch: 0).isLevel)
+    }
 }

@@ -33,7 +33,7 @@ struct SettingsTests {
         #expect(remaining == ImportQuota.freeLimit - 2)
 
         let model = SettingsModel()
-        await model.deleteAll(from: env.repository)
+        await model.deleteAll(in: env)
 
         #expect(try env.repository.rolls().isEmpty)
         #expect(try env.repository.importRoll().shots.isEmpty)

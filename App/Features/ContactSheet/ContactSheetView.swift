@@ -13,13 +13,17 @@ struct ContactSheetView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
-    private var isViewable: Bool { roll.state() == .developed }
+    private var isViewable: Bool { roll.isAlive && roll.state() == .developed }
     private var shots: [Shot] { isViewable ? roll.shots.sorted { $0.index < $1.index } : [] }
     private var title: String {
         roll.isImportRoll ? String(localized: "Darkroom imports") : (FilmCatalog.profile(id: roll.stockID)?.displayName ?? roll.stockID)
     }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if roll.isAlive { sheet } else { Theme.bg.ignoresSafeArea() }
+    }
+
+    private var sheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacingM) {
                 header

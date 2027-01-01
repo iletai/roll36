@@ -24,7 +24,9 @@ struct HorizonLevel: View {
     /// `angle` is the clockwise rotation (degrees) to draw the line with.
     nonisolated static func compute(roll: Double, pitch: Double) -> Reading {
         let isVisible = abs(pitch) <= maxPitch
-        return (-roll, isVisible && abs(roll) <= levelTolerance, isVisible)
+        // Level in either way of holding the phone: upright or on its side.
+        let offLevel = roll - (roll / 90).rounded() * 90
+        return (-roll, isVisible && abs(offLevel) <= levelTolerance, isVisible)
     }
 
     var body: some View {

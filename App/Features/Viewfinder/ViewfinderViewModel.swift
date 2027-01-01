@@ -23,6 +23,15 @@ final class ViewfinderViewModel {
             }
         }
 
+        /// The lens chosen in Settings.
+        static var preferred: Lens {
+            switch CameraDefaultZoom(rawValue: UserDefaults.standard.string(forKey: CameraDefaultZoom.key) ?? "") {
+            case .mm28: .mm28
+            case .mm50: .mm50
+            default: .mm35
+            }
+        }
+
         var title: LocalizedStringKey {
             switch self {
             case .mm28: "28MM"
@@ -36,6 +45,9 @@ final class ViewfinderViewModel {
         let raw: Data
         let roll: Roll
         let profile: FilmProfile
+        let takenAt: Date
+        /// Copy of `raw` on disk until the developed frame is saved.
+        let ticket: CaptureJournal.Ticket?
     }
 
     struct PaywallRequest: Identifiable {
@@ -44,13 +56,20 @@ final class ViewfinderViewModel {
     }
 
     private(set) var state = State.loading
-    /// The active roll, or the newest exposed one while it waits to be developed.
+    /// The active roll, or the newest exposed one while it waits to be developed. Views read the copies below, never
+    /// the model itself: after "Delete all data" a deleted model must not be touched by a screen that is still drawn.
     private(set) var roll: Roll?
-    /// When the roll in the tank is ready; non-nil only if it blocks developing the closed roll (free tier).
-    private(set) var waitingUntil: Date?
+    private(set) var taken = 0
+    private(set) var capacity = 36
+    private var rollStockID: String?
+    /// When the roll in the tank is ready.
+    private var tankBusyUntil: Date?
     private(set) var exposure: ExposureReadout?
     private(set) var flashMode = FlashMode.auto
-    private(set) var lens = Lens.mm35
+    private(set) var lens = Lens.preferred
+    /// Exposure correction in EV. Lives here and not in the focus overlay, which is rebuilt after every shot while
+    /// the camera keeps its correction.
+    private(set) var exposureBias = 0.0
     /// Bumped after every capture; the view turns it into the black shutter flash.
     private(set) var flashCount = 0
     private(set) var errorMessage: LocalizedStringKey = ""
@@ -61,6 +80,8 @@ final class ViewfinderViewModel {
     private let env: AppEnvironment
     private let authorize: () async -> CameraAuthorizationStatus
     private var cameraReady = false
+    /// Counts visits to the camera screen: a visit that has ended may only switch off its own camera.
+    private var visit = 0
     /// Frames captured but not yet written to the roll (queued + the one being developed).
     private(set) var pending = 0
     private var queue: [QueuedFrame] = []
@@ -82,8 +103,6 @@ final class ViewfinderViewModel {
 
     // MARK: - Derived values
 
-    var taken: Int { roll?.shots.count ?? 0 }
-    var capacity: Int { roll?.capacity ?? 36 }
     /// Frames shot so far, saved or still developing; drives the frame counter (a number, never an image).
     var exposedCount: Int { taken + pending }
     var canShoot: Bool { state == .ready && pending < Self.maxPending && exposedCount < capacity }
@@ -97,9 +116,12 @@ final class ViewfinderViewModel {
 
     /// Stock of the roll in the camera, else the one that will be loaded next.
     var stock: FilmProfile {
-        if hasActiveRoll, let roll, let profile = FilmCatalog.profile(id: roll.stockID) { return profile }
+        if hasActiveRoll, let rollStockID, let profile = FilmCatalog.profile(id: rollStockID) { return profile }
         return env.selectedStock
     }
+
+    /// Non-nil only while a roll in the tank blocks developing the closed one (free tier). A purchase ends it at once.
+    var waitingUntil: Date? { env.entitlements.canDevelopInParallel ? nil : tankBusyUntil }
 
     func isUnlocked(_ profile: FilmProfile) -> Bool { env.entitlements.isUnlocked(stockID: profile.id) }
 
@@ -119,25 +141,31 @@ final class ViewfinderViewModel {
         }
         await env.camera.setZoom(lens.zoom)
         await env.camera.setFlashMode(flashMode)
+        await env.camera.setExposureBias(exposureBias)
         cameraReady = true
         refresh()
         return true
     }
 
-    func stop() async {
+    /// Frames that are still developing go on without the camera; only a shutter that is open is waited for.
+    private func stop(_ ended: Int) async {
+        while isCapturing { try? await Task.sleep(for: .milliseconds(20)) }
+        // Another visit has started meanwhile (a second on another tab): the camera is its own now.
+        guard ended == visit else { return }
         cameraReady = false
-        await awaitPending()
         await env.camera.stop()
     }
 
     /// Runs while the screen is visible: starts the camera, polls the readout ~1/s, stops on cancellation.
     func run() async {
+        visit += 1
+        let current = visit
         guard await start() else { return }
         while !Task.isCancelled {
             exposure = await env.camera.exposureReadout()
             try? await Task.sleep(for: .seconds(1))
         }
-        await stop()
+        await stop(current)
     }
 
     func refresh() {
@@ -145,9 +173,12 @@ final class ViewfinderViewModel {
             let rolls = try env.repository.rolls()
             roll = try env.repository.currentRoll() ?? rolls.first { $0.state() == .exposed }
             // A free user can only develop one roll at a time: remember when the tank frees up.
-            waitingUntil = env.entitlements.canDevelopInParallel ? nil : rolls.compactMap {
+            tankBusyUntil = rolls.compactMap {
                 if case let .developing(_, readyAt) = $0.state() { readyAt } else { nil }
             }.min()
+            taken = roll?.shots.count ?? 0
+            capacity = roll?.capacity ?? 36
+            rollStockID = roll?.stockID
         } catch {
             fail("Could not read the film roll")
             return
@@ -181,6 +212,11 @@ final class ViewfinderViewModel {
         await env.camera.setZoom(newLens.zoom)
     }
 
+    func setExposureBias(_ ev: Double) async {
+        exposureBias = ExposureBias.snapped(ev)
+        await env.camera.setExposureBias(exposureBias)
+    }
+
     // MARK: - Shutter flow (PLAN §9.4)
 
     /// Releases the shutter as soon as the sensor returns the raw frame; developing and saving run on a
@@ -199,9 +235,14 @@ final class ViewfinderViewModel {
             fail("Could not save the frame")
             return
         }
+        let takenAt = Date.now
         flashCount += 1
         pending += 1
-        queue.append(QueuedFrame(raw: raw, roll: roll, profile: FilmCatalog.profile(id: roll.stockID) ?? FilmCatalog.free))
+        // On disk first: the app may be closed while the frame waits for its turn.
+        let ticket = await env.journal.keep(raw, rollID: roll.id, takenAt: takenAt)
+        queue.append(QueuedFrame(
+            raw: raw, roll: roll, profile: FilmCatalog.profile(id: roll.stockID) ?? FilmCatalog.free, takenAt: takenAt, ticket: ticket
+        ))
         isCapturing = false
         if state == .saving, pending < Self.maxPending { state = .ready }
         startDrain()
@@ -221,8 +262,9 @@ final class ViewfinderViewModel {
             while !queue.isEmpty {
                 let job = queue.removeFirst()
                 do {
-                    let out = try await env.filmEngine.process(job.raw, profile: job.profile)
-                    _ = try await env.repository.appendShot(jpeg: out, to: job.roll)
+                    let out = try await env.filmEngine.process(job.raw, profile: job.profile, aspect: .chosen)
+                    _ = try await env.repository.appendShot(jpeg: out, to: job.roll, takenAt: job.takenAt)
+                    if let ticket = job.ticket { await env.journal.forget(ticket) }
                 } catch {
                     Log.camera.error("Queued frame failed: \(error)")
                     fail("Could not save the frame")
@@ -244,7 +286,7 @@ final class ViewfinderViewModel {
     func developNow() {
         guard let roll else { return }
         do {
-            try env.repository.startDeveloping(roll, canDevelopInParallel: env.entitlements.canDevelopInParallel)
+            try env.startDeveloping(roll)
             refresh()
             notice = "Roll sent to Darkroom to develop"
         } catch RollRepository.RollError.developingLimitReached {
@@ -282,6 +324,12 @@ final class ViewfinderViewModel {
         } else {
             paywall = PaywallRequest(stockID: profile.id)
         }
+    }
+
+    /// The paywall closed: the film someone just paid for is the one they want in the camera.
+    func paywallClosed(stockID: String?) {
+        if let stockID, env.entitlements.isUnlocked(stockID: stockID) { env.selectedStockID = stockID }
+        refresh()
     }
 
     func dismissError() {

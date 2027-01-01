@@ -32,10 +32,11 @@ actor FilmEngine {
     }
 
     /// Returns an sRGB JPEG with the EXIF orientation baked in.
-    func process(_ jpeg: Data, profile: FilmProfile, quality: Quality = .final) async throws -> Data {
+    /// `aspect`: the frame is cut to this shape around its centre; nil keeps the whole picture (imports).
+    func process(_ jpeg: Data, profile: FilmProfile, quality: Quality = .final, aspect: CameraFrameAspect? = nil) async throws -> Data {
         switch quality {
         case .final:
-            try await develop(jpeg, profile: profile, cubeDimension: ColorCubeBuilder.dimension, maxDimension: nil)
+            try await develop(jpeg, profile: profile, cubeDimension: ColorCubeBuilder.dimension, maxDimension: nil, aspect: aspect)
         case .preview:
             // Option A: same 33³ cube as final, only the input is downscaled.
             // This keeps color identical between preview and final; only resolution differs.
@@ -58,7 +59,8 @@ actor FilmEngine {
     func watermarked(_ jpeg: Data) async throws -> Data {
         let image = try decode(jpeg, maxDimension: nil)
         let width = image.extent.width
-        let targetHeight = width * 0.02
+        let short = min(width, image.extent.height)
+        let targetHeight = short * 0.02
 
         let text = NSAttributedString(string: "ROLL 36", attributes: [
             .font: UIFont.monospacedSystemFont(ofSize: targetHeight, weight: .medium),
@@ -74,17 +76,20 @@ actor FilmEngine {
             .transformed(by: CGAffineTransform(translationX: -mark.extent.minX, y: -mark.extent.minY))
             .transformed(by: CGAffineTransform(scaleX: s, y: s))
             .transformed(by: CGAffineTransform(translationX: width - mark.extent.width * s - margin, y: margin))
-        return try encode(placed.composited(over: image).cropped(to: image.extent))
+        return try encode(placed.composited(over: image).cropped(to: image.extent), date: Self.captureDate(of: jpeg))
     }
 
     // MARK: - Pipeline
 
-    private func develop(_ jpeg: Data, profile: FilmProfile, cubeDimension: Int, maxDimension: CGFloat?) async throws -> Data {
+    private func develop(
+        _ jpeg: Data, profile: FilmProfile, cubeDimension: Int, maxDimension: CGFloat?, aspect: CameraFrameAspect? = nil
+    ) async throws -> Data {
         let start = ContinuousClock.now
         let cubeData = await lutCache.cube(for: profile, dimension: cubeDimension)
-        let source = try decode(jpeg, maxDimension: maxDimension)
+        let source = Self.cut(try decode(jpeg, maxDimension: maxDimension), to: aspect)
         let extent = source.extent
-        let scale = extent.width / 1000
+        // The short side: a picture held sideways gets the same grain as an upright one.
+        let scale = min(extent.width, extent.height) / 1000
 
         // 1. ColorCube, applied to sRGB-encoded values (profile parameters are tuned that way).
         let cube = CIFilter.colorCubeWithColorSpace()
@@ -115,7 +120,7 @@ actor FilmEngine {
         vignette.falloff = 0.5
         image = (vignette.outputImage ?? image).cropped(to: extent)
 
-        let output = try encode(image)
+        let output = try encode(image, date: Self.captureDate(of: jpeg))
         let elapsed = ContinuousClock.now - start
         Log.film.info("Developed \(profile.id, privacy: .public) \(Int(extent.width))x\(Int(extent.height)) d\(cubeDimension) in \(elapsed.formatted(.units(allowed: [.milliseconds])), privacy: .public)")
         return output
@@ -138,7 +143,41 @@ actor FilmEngine {
         return image
     }
 
-    private func encode(_ image: CIImage) throws -> Data {
+    /// Centre cut that follows the way the phone was held.
+    nonisolated static func cut(_ image: CIImage, to aspect: CameraFrameAspect?) -> CIImage {
+        guard let aspect else { return image }
+        let size = image.extent.size, long = max(size.width, size.height), short = min(size.width, size.height)
+        let wanted = CGFloat(aspect.ratio)
+        let (newLong, newShort) = long / short > wanted ? (short * wanted, short) : (long, long / wanted)
+        let target = size.width >= size.height ? CGSize(width: newLong, height: newShort) : CGSize(width: newShort, height: newLong)
+        guard abs(target.width - size.width) > 1 || abs(target.height - size.height) > 1 else { return image }
+        let rect = CGRect(
+            x: ((size.width - target.width) / 2).rounded(.down), y: ((size.height - target.height) / 2).rounded(.down),
+            width: target.width.rounded(.down), height: target.height.rounded(.down)
+        )
+        return image.cropped(to: rect).transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
+    }
+
+    /// EXIF text ("2026:11:20 08:30:00") of the picture that came in; 1.0 dropped it and Photos filed frames under the day they were saved.
+    nonisolated static func captureDate(of jpeg: Data) -> String? {
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any] else { return nil }
+        return exif[kCGImagePropertyExifDateTimeOriginal] as? String
+    }
+
+    private func encode(_ picture: CIImage, date: String?) throws -> Data {
+        var image = picture
+        if let date {
+            image = image.settingProperties([
+                kCGImagePropertyExifDictionary as String: [
+                    kCGImagePropertyExifDateTimeOriginal as String: date, kCGImagePropertyExifDateTimeDigitized as String: date
+                ],
+                kCGImagePropertyTIFFDictionary as String: [
+                    kCGImagePropertyTIFFDateTime as String: date, kCGImagePropertyTIFFSoftware as String: "ROLL 36"
+                ]
+            ])
+        }
         let options = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): Self.jpegQuality]
         guard let data = context.jpegRepresentation(of: image, colorSpace: sRGB, options: options) else {
             throw FilmEngineError.encodeFailed

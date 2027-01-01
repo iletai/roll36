@@ -12,8 +12,7 @@ struct SettingsView: View {
     @State private var showsGuide = false
 
     @AppStorage("camera_default_zoom") private var defaultZoom = "28mm"
-    @AppStorage("camera_target_fps") private var targetFPS = 60
-    @AppStorage("camera_frame_aspect") private var frameAspect = "3:2"
+    @AppStorage("camera_frame_aspect") private var frameAspect = CameraFrameAspect.ratio4_3.rawValue
     @AppStorage("camera_haptics") private var cameraHaptics = true
     @AppStorage("camera_show_grid") private var cameraShowGrid = false
 
@@ -83,24 +82,6 @@ struct SettingsView: View {
                 Picker("Default Zoom", selection: $defaultZoom) {
                     ForEach(CameraDefaultZoom.allCases) { zoom in
                         Text(zoom.title).tag(zoom.rawValue)
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(Theme.amber)
-            }
-            .padding(Theme.spacingM)
-
-            divider
-
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Viewfinder Rate").monoLabel(size: 12, color: Theme.text)
-                    Text("Tốc độ khung hình").bodyText(color: Theme.muted).font(.footnote)
-                }
-                Spacer()
-                Picker("Viewfinder Rate", selection: $targetFPS) {
-                    ForEach(CameraTargetFPS.allCases) { fps in
-                        Text(fps.title).tag(fps.rawValue)
                     }
                 }
                 .pickerStyle(.menu)
@@ -240,7 +221,7 @@ struct SettingsView: View {
             .accessibilityLabel("Delete all data")
             .confirmationDialog("Delete all data?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Delete all data", role: .destructive) {
-                    Task { await model.deleteAll(from: env.repository) }
+                    Task { await model.deleteAll(in: env) }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

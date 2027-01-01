@@ -61,7 +61,11 @@ private struct ViewfinderContent: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $model.showStockPicker) { StockPickerView(model: model, selectedID: env.selectedStockID) }
-        .sheet(item: $model.paywall) { PaywallView(highlightStockID: $0.stockID) }
+        .sheet(item: $model.paywall) { request in
+            PaywallView(highlightStockID: request.stockID)
+                .onDisappear { model.paywallClosed(stockID: request.stockID) }
+        }
+        .onChange(of: env.repository.wipes) { model.refresh() }
         .alert("Something went wrong", isPresented: errorBinding) {
             Button("OK") {}
         } message: {
@@ -144,10 +148,11 @@ private struct ViewfinderContent: View {
                 Color(hex: model.stock.swatchHex).opacity(0.3).blendMode(.softLight).allowsHitTesting(false)
                 if showGrid { GridOverlay() }
                 HorizonLevel()
-                if model.canShoot {
+                if model.hasActiveRoll {
                     FocusOverlay(
+                        bias: model.exposureBias,
                         onFocus: { point in Task { await env.camera.focus(atNormalizedPoint: point) } },
-                        onExposureBias: { ev in Task { await env.camera.setExposureBias(ev) } }
+                        onExposureBias: { ev in Task { await model.setExposureBias(ev) } }
                     )
                 }
                 FramingBrackets()

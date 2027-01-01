@@ -28,6 +28,7 @@ struct DarkroomView: View {
         }
         .fullScreenCover(isPresented: $showImport) { ImportView() }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .onChange(of: env.repository.wipes) { openedRoll = nil }
     }
 
     private func content(now: Date) -> some View {
@@ -137,7 +138,7 @@ struct DarkroomView: View {
 
     private func develop(_ roll: Roll) {
         do {
-            try env.repository.startDeveloping(roll, canDevelopInParallel: env.entitlements.canDevelopInParallel)
+            try env.startDeveloping(roll)
         } catch RollRepository.RollError.developingLimitReached {
             showPaywall = true
         } catch {

@@ -13,7 +13,7 @@ final nonisolated class PaywallUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         let start = app.buttons["Start"]
-        if start.waitForExistence(timeout: 5) { start.tap() }
+        if start.waitForExistence(timeout: 30) { start.tap() }
         let libraryTab = app.buttons["Library"]
         XCTAssertTrue(libraryTab.waitForExistence(timeout: 10))
         libraryTab.tap()

@@ -3001,6 +3001,57 @@
           }
         }
       }
+    },
+    "%@ has finished developing. Come and see your frames." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has finished developing. Come and see your frames."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đã tráng xong. Vào xem ảnh thôi."
+          }
+        }
+      }
+    },
+    "No purchases found for this Apple Account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchases found for this Apple Account."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thấy giao dịch nào của Tài khoản Apple này."
+          }
+        }
+      }
+    },
+    "Your roll is ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your roll is ready"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuộn phim tráng xong rồi"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

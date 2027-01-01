@@ -13,6 +13,8 @@ enum CameraDefaultZoom: String, CaseIterable, Identifiable {
     case mm35 = "35mm"
     case mm50 = "50mm"
 
+    static let key = "camera_default_zoom"
+
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -23,24 +25,26 @@ enum CameraDefaultZoom: String, CaseIterable, Identifiable {
     }
 }
 
-enum CameraTargetFPS: Int, CaseIterable, Identifiable {
-    case fps30 = 30
-    case fps60 = 60
-
-    var id: Int { rawValue }
-    var title: String {
-        switch self {
-        case .fps30: "30 FPS (Tiết kiệm pin)"
-        case .fps60: "60 FPS (Mượt mà)"
-        }
-    }
-}
-
-enum CameraFrameAspect: String, CaseIterable, Identifiable {
+/// Shape of a frame. 1.0 always kept the whole 4:3 sensor whatever the setting said, so that stays the default.
+nonisolated enum CameraFrameAspect: String, CaseIterable, Identifiable {
     // swiftlint:disable identifier_name
     case ratio4_3 = "4:3"
     case ratio3_2 = "3:2"
     case ratio1_1 = "1:1"
+
+    static let key = "camera_frame_aspect"
+    static var chosen: CameraFrameAspect {
+        CameraFrameAspect(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .ratio4_3
+    }
+
+    /// Long side by short side.
+    var ratio: Double {
+        switch self {
+        case .ratio4_3: 4.0 / 3
+        case .ratio3_2: 3.0 / 2
+        case .ratio1_1: 1
+        }
+    }
     // swiftlint:enable identifier_name
 
     var id: String { rawValue }
@@ -82,11 +86,11 @@ final class SettingsModel {
 
     /// Removes every roll and image file. The free-import counter (`importsUsed`) is deliberately left alone:
     /// resetting it would let a free user get unlimited imports by deleting their data.
-    func deleteAll(from repository: RollRepository) async {
+    func deleteAll(in env: AppEnvironment) async {
         isDeleting = true
         defer { isDeleting = false }
         do {
-            try await repository.deleteAll()
+            try await env.deleteEverything()
             deleteMessage = String(localized: "All rolls and photos were deleted.")
         } catch {
             deleteMessage = String(localized: "Something went wrong. Try again.")

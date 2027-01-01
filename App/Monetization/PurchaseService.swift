@@ -57,9 +57,11 @@ final class PurchaseService {
     }
 
     /// Syncs with the App Store, then re-reads entitlements. Throws `StoreKitError.userCancelled` if the user dismisses sign-in.
-    func restore() async throws {
+    /// False when this Apple Account has bought nothing here.
+    func restore() async throws -> Bool {
         try await AppStore.sync()
         await entitlements.refresh()
+        return entitlements.hasAnyPurchase
     }
 
     private func purchase(productID: String) async throws -> PurchaseOutcome {

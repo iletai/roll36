@@ -24,13 +24,15 @@ final class PurchaseFlow {
         return false
     }
 
-    func restore(_ operation: () async throws -> Void) async {
+    func restore(_ operation: () async throws -> Bool) async {
         isBusy = true
         message = nil
         defer { isBusy = false }
         do {
-            try await operation()
-            message = String(localized: "Purchases restored.")
+            let found = try await operation()
+            message = found
+                ? String(localized: "Purchases restored.")
+                : String(localized: "No purchases found for this Apple Account.")
         } catch StoreKitError.userCancelled {
             message = nil
         } catch {
@@ -48,15 +50,11 @@ final class PurchaseFlow {
 }
 
 extension PurchaseService {
-    /// StoreKit price when loaded, otherwise the catalog list price (DECISIONS D5).
+    /// What the App Store will charge, in the buyer's money. An ellipsis until it has answered: 1.0 showed a US price then,
+    /// which is not what anyone in Vietnam pays.
     func price(forStock stockID: String) -> String {
-        let catalog = ProductCatalog()
-        return catalog.productID(forStock: stockID).flatMap(displayPrice(forProductID:))
-            ?? catalog.listPrice(forStock: stockID).formatted(.currency(code: "USD"))
+        ProductCatalog().productID(forStock: stockID).flatMap(displayPrice(forProductID:)) ?? "…"
     }
 
-    var fullUnlockPrice: String {
-        displayPrice(forProductID: ProductCatalog().fullUnlockID)
-            ?? ProductCatalog.fullUnlockListPrice.formatted(.currency(code: "USD"))
-    }
+    var fullUnlockPrice: String { displayPrice(forProductID: ProductCatalog().fullUnlockID) ?? "…" }
 }
