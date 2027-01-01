@@ -1,142 +1,159 @@
 import os
 import SwiftUI
 
-/// Developed frames of one roll as a 3-column contact sheet (PLAN §13.3). Frames are viewable only for `.developed` rolls (PLAN §18.5).
+/// Developed frames of one roll, cut into strips on the light table (PLAN §13.3). Frames show only for `.developed` rolls (PLAN §18.5).
 struct ContactSheetView: View {
     let roll: Roll
 
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
-    @State private var detailStart = 0
-    @State private var showDetail = false
-    @State private var notice: LocalizedStringResource?
+    @State private var opened: Opened?
+    @State private var ask: Ask?
+    @State private var notice: String?
+    @State private var saved: Int?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    private struct Opened: Identifiable {
+        let id: Int
+    }
+
+    private static let perStrip = 4
 
     private var isViewable: Bool { roll.isAlive && roll.state() == .developed }
     private var shots: [Shot] { isViewable ? roll.shots.sorted { $0.index < $1.index } : [] }
-    private var title: String {
-        roll.isImportRoll ? String(localized: "Darkroom imports") : (FilmCatalog.profile(id: roll.stockID)?.displayName ?? roll.stockID)
-    }
 
     @ViewBuilder var body: some View {
-        if roll.isAlive { sheet } else { Theme.bg.ignoresSafeArea() }
+        if roll.isAlive { sheet } else { Theme.ground.ignoresSafeArea() }
     }
 
     private var sheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.spacingM) {
-                header
-                if isViewable {
-                    LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(Array(shots.enumerated()), id: \.element.id) { offset, shot in
-                            Button {
-                                detailStart = offset
-                                showDetail = true
-                            } label: {
-                                FrameThumbnail(shot: shot, imageStore: env.imageStore)
-                                    .aspectRatio(3 / 4, contentMode: .fit)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("Frame \(shot.index + 1)"))
-                        }
+        let shots = shots
+        return VStack(spacing: 0) {
+            header(shots.count)
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    ForEach(Array(stride(from: 0, to: shots.count, by: Self.perStrip)), id: \.self) { start in
+                        strip(shots, from: start)
                     }
-                } else {
-                    Text("This roll is not developed yet.").bodyText(color: Theme.muted)
+                    if !isViewable { Text(say("sheet.notYet")).letters(.body, Theme.soft).padding(.top, 60) }
                 }
-                if isViewable, !roll.isImportRoll {
-                    PrimaryButton(title: "Load a new roll", systemImage: "camera", action: loadNewRoll)
-                        .padding(.top, Theme.spacingS)
+                .padding(.horizontal, 10).padding(.vertical, 14)
+            }
+            .background(Theme.lightTable)
+            footer(shots)
+        }
+        .background(Theme.ground.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .fullScreenCover(item: $opened) { ShotDetailView(shots: shots, startIndex: $0.id) }
+        .notice($notice)
+        .ask($ask)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sheet")
+    }
+
+    private func header(_ frames: Int) -> some View {
+        HStack(spacing: 8) {
+            RoundButton(icon: "back", label: say("back")) { dismiss() }.accessibilityIdentifier("sheet.back")
+            VStack(spacing: 1) {
+                Text(roll.title).letters(.strong, size: 17)
+                Text(verbatim: roll.isImportRoll ? count("frames", frames) : "\(roll.day), \(count("frames", frames))").letters(.small, Theme.soft)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            RoundButton(icon: "trash", label: say("sheet.delete"), action: askDelete).accessibilityIdentifier("sheet.delete")
+        }
+        .padding(.horizontal, Theme.pad).padding(.vertical, 8)
+    }
+
+    private func strip(_ shots: [Shot], from start: Int) -> some View {
+        FilmStrip {
+            HStack(spacing: 6) {
+                ForEach(start ..< start + Self.perStrip, id: \.self) { position in
+                    if shots.indices.contains(position) {
+                        frame(shots[position], position)
+                    } else {
+                        Color.clear.aspectRatio(3 / 4, contentMode: .fit)
+                    }
                 }
             }
-            .padding(Theme.spacingM)
-        }
-        .background(Theme.bg)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.bg, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .tint(Theme.amber)
-        .fullScreenCover(isPresented: $showDetail) { ShotDetailView(shots: shots, startIndex: detailStart) }
-        .alert("ROLL 36", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            Button("OK") {}
-        } message: {
-            if let notice { Text(notice) }
+            .padding(.horizontal, 8)
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: title).monoDisplay(size: 26)
-            HStack {
-                Text(roll.createdAt, format: .dateTime.day().month(.abbreviated).year()).monoLabel(size: 12)
-                Text("· \(shots.count) contacts").monoLabel(size: 12)
+    private func frame(_ shot: Shot, _ position: Int) -> some View {
+        Button { opened = Opened(id: position) } label: {
+            FrameThumbnail(shot: shot, imageStore: env.imageStore)
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 2))
+                .overlay(alignment: .bottomLeading) {
+                    Text(verbatim: "\(shot.index + 1)").filmNumber(11, Color(hex: 0xFFC98A)).shadow(color: .black, radius: 1).padding(4)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if env.favourites.ids.contains(shot.id) { Glyph("heart", 16).foregroundStyle(.white).shadow(color: .black, radius: 2).padding(4) }
+                }
+        }
+        .buttonStyle(Press())
+        .accessibilityLabel(Text(say("frame", shot.index + 1)))
+        .accessibilityIdentifier("sheet.frame")
+    }
+
+    private func footer(_ shots: [Shot]) -> some View {
+        HStack(spacing: 10) {
+            BigButton(title: saved.map { say("sheet.saving", $0, shots.count) } ?? say("sheet.saveAll"), icon: "dn", isBusy: saved != nil) { saveAll(shots) }
+                .accessibilityIdentifier("sheet.saveAll")
+            ShareLink(item: contactPrint(shots), preview: SharePreview(say("sheet.print"))) {
+                HStack(spacing: 8) {
+                    Glyph("pr")
+                    Text(say("sheet.print")).letters(.button).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.line, lineWidth: 1.5))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Press())
+        }
+        .disabled(shots.isEmpty)
+        .padding(.horizontal, Theme.pad).padding(.vertical, 10)
+    }
+
+    private func contactPrint(_ shots: [Shot]) -> ContactPrint {
+        ContactPrint(
+            title: roll.title, day: roll.day, thumbnails: shots.map { env.imageStore.thumbnailURL($0.thumbnailFilename) },
+            mark: env.entitlements.removesWatermark ? nil : "ROLL 36"
+        )
+    }
+
+    private func saveAll(_ shots: [Shot]) {
+        saved = 0
+        let frames = shots.map(env.exportable)
+        Task {
+            let outcome = await PhotoSaver.save(frames) { saved = $0 }
+            saved = nil
+            switch outcome {
+            case let .saved(number): notice = count("sheet.saved", number)
+            case .refused: ask = .photosOff
+            case let .failed(number): ask = Ask(title: say("wrong.title"), text: say("sheet.someFailed", number, frames.count))
             }
         }
     }
 
-    /// Starts the next roll with the selected stock (PLAN §13.3); only if it is unlocked and nothing is being shot.
-    private func loadNewRoll() {
-        guard env.entitlements.isUnlocked(stockID: env.selectedStockID) else {
-            notice = "The selected film is locked. Pick another stock in the Library."
-            return
-        }
-        guard (try? env.repository.currentRoll()) == nil else {
-            notice = "Finish the roll you are shooting first."
-            return
-        }
-        do {
-            _ = try env.repository.startRoll(stockID: env.selectedStockID)
-            env.selectedTab = .camera
+    private func askDelete() {
+        ask = Ask(title: say("sheet.deleteTitle"), text: count("sheet.deleteText", roll.shots.count), yes: say("sheet.delete"), isDanger: true) {
             dismiss()
-        } catch {
-            Log.app.error("startRoll failed: \(error)")
-            notice = "Couldn't load a new roll."
+            Task {
+                do { try await env.delete(roll) } catch { Log.app.error("delete roll failed: \(error)") }
+            }
         }
     }
 }
 
-/// Thumbnail with the 2pt white print border of a contact sheet (PLAN §6.3). The parent decides the size.
-struct FrameThumbnail: View {
-    let shot: Shot
-    let imageStore: ImageStore
-
-    @State private var loadToken = 0
-
-    var body: some View {
-        Theme.surface
-            .overlay {
-                AsyncImage(url: imageStore.thumbnailURL(shot.thumbnailFilename)) { phase in
-                    switch phase {
-                    case let .success(image):
-                        image.resizable().scaledToFill()
-                    case .failure:
-                        ThumbnailFailureView { loadToken += 1 }
-                    case .empty:
-                        ProgressView().tint(Theme.muted)
-                    @unknown default:
-                        ProgressView().tint(Theme.muted)
-                    }
-                }
-            }
-            .id(loadToken)
-            .clipShape(RoundedRectangle(cornerRadius: 2))
-            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Color.white, lineWidth: 2))
-    }
-}
-
-/// Placeholder shown when a thumbnail cannot be loaded.
-private struct ThumbnailFailureView: View {
-    let retry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: "photo")
-                .font(.title3)
-                .foregroundStyle(Theme.red)
-            Text("Unable to load")
-                .monoLabel(size: 8, color: Theme.red)
-            Button("Retry", action: retry)
-                .monoLabel(size: 8, color: Theme.amber)
+extension Ask {
+    static var photosOff: Ask {
+        Ask(title: say("photos.off"), text: say("photos.offText"), yes: say("openSettings")) {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
         }
     }
 }

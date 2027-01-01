@@ -15,8 +15,8 @@ final class PurchaseFlow {
         do {
             switch try await operation() {
             case .purchased: return true
-            case .pending: message = String(localized: "Waiting for approval. The unlock appears once it is approved.")
-            case .cancelled: message = String(localized: "Purchase cancelled.")
+            case .pending: message = say("buy.pending")
+            case .cancelled: message = nil
             }
         } catch {
             message = Self.describe(error)
@@ -31,8 +31,8 @@ final class PurchaseFlow {
         do {
             let found = try await operation()
             message = found
-                ? String(localized: "Purchases restored.")
-                : String(localized: "No purchases found for this Apple Account.")
+                ? say("buy.restored")
+                : say("buy.nothing")
         } catch StoreKitError.userCancelled {
             message = nil
         } catch {
@@ -42,9 +42,9 @@ final class PurchaseFlow {
 
     private static func describe(_ error: Error) -> String {
         switch error as? PurchaseError {
-        case .productUnavailable: String(localized: "The App Store is not available right now. Try again later.")
-        case .unverified: String(localized: "The purchase could not be verified.")
-        default: String(localized: "Something went wrong. Try again.")
+        case .productUnavailable: say("buy.closed")
+        case .unverified: say("buy.unverified")
+        default: say("wrong")
         }
     }
 }

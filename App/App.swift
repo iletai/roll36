@@ -15,7 +15,7 @@ struct ROLL36App: App {
 
     @ViewBuilder private var root: some View {
         #if DEBUG
-            DemoSeedGate(env: environment) { RootView() }
+            DemoSeedGate(env: environment) { DemoStage { RootView() } }.onAppear { Look.shared.apply() }
         #else
             RootView()
         #endif

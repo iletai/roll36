@@ -35,7 +35,8 @@ struct ColorCubeBuilderTests {
     func whiteStaysWhite(id: String) throws {
         let profile = try #require(id == "neutral" ? neutral : FilmCatalog.profile(id: id))
         let white = ColorCubeBuilder.transform(.one, profile)
-        #expect(white.min() >= 0.98)
+        // Film never reaches paper white: the shoulder of the 1.1 looks ends just below.
+        #expect(white.min() >= (profile.pivot == nil ? 0.98 : 0.9))
     }
 
     @Test func blackNotNegative() {

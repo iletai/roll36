@@ -23,18 +23,13 @@ struct DarkroomTests {
 
     @Test func stageFollowsProgress() {
         #expect(DevelopingTicker.stage(progress: 0) == 1)
-        #expect(DevelopingTicker.stage(progress: 0.32) == 1)
-        #expect(DevelopingTicker.stage(progress: 0.34) == 2)
-        #expect(DevelopingTicker.stage(progress: 0.67) == 3)
-        #expect(DevelopingTicker.stage(progress: 1) == 3)
-        #expect(DevelopingTicker.stage(progress: 5) == 3)
+        #expect(DevelopingTicker.stage(progress: 0.24) == 1)
+        #expect(DevelopingTicker.stage(progress: 0.26) == 2)
+        #expect(DevelopingTicker.stage(progress: 0.5) == 3)
+        #expect(DevelopingTicker.stage(progress: 0.76) == 4)
+        #expect(DevelopingTicker.stage(progress: 1) == 4)
+        #expect(DevelopingTicker.stage(progress: 5) == 4)
         #expect(DevelopingTicker.stage(progress: -1) == 1)
-    }
-
-    @Test func tankIDIsDerivedFromIndex() {
-        #expect(DevelopingTicker.tankID(index: 0) == "A-1")
-        #expect(DevelopingTicker.tankID(index: 4) == "B-2")
-        #expect(DevelopingTicker.tankID(index: 9) == "A-1")
     }
 
     @Test func freeUserWaitsOnlyWhileAnotherRollDevelops() {
@@ -61,22 +56,17 @@ struct DarkroomTests {
         #expect(try env.repository.developingCount(now: now) == 0)
     }
 
-    @Test func recentFramesSkipRollsThatAreNotDeveloped() throws {
+    /// The heart of the app: nothing of a roll is shown before it is developed.
+    @Test func aStripStaysEmptyUntilTheRollIsDeveloped() throws {
         let env = AppEnvironment.preview()
-        let developed = try env.repository.startRoll(stockID: "portra400")
-        let developing = try env.repository.startRoll(stockID: "trix400")
-        for roll in [developed, developing] {
-            for index in 0 ..< 6 {
-                roll.shots.append(Shot(index: index, imageFilename: "\(index).jpg", thumbnailFilename: "\(index)_t.jpg"))
-            }
-            try env.repository.finishEarly(roll)
-        }
-        try env.repository.startDeveloping(developed, canDevelopInParallel: true, now: now.addingTimeInterval(-7200))
-        try env.repository.startDeveloping(developing, canDevelopInParallel: true, now: now.addingTimeInterval(-60))
-
-        let recent = DevelopingTicker.recentFrames(from: [developed, developing], now: now)
-        #expect(recent.count == 6)
-        #expect(recent.allSatisfy { $0.roll?.id == developed.id })
-        #expect(DevelopingTicker.recentFrames(from: [developed], now: now, limit: 4).count == 4)
+        let roll = try env.repository.startRoll(stockID: "portra400")
+        for index in [2, 0, 1] { roll.shots.append(Shot(index: index, imageFilename: "\(index).jpg", thumbnailFilename: "\(index)_t.jpg")) }
+        #expect(DevelopingTicker.strip(of: roll, now: now).isEmpty)
+        try env.repository.finishEarly(roll)
+        #expect(DevelopingTicker.strip(of: roll, now: now).isEmpty)
+        try env.repository.startDeveloping(roll, canDevelopInParallel: false, now: now)
+        #expect(DevelopingTicker.strip(of: roll, now: now + 3599).isEmpty)
+        #expect(DevelopingTicker.strip(of: roll, now: now + 3600).map(\.index) == [0, 1, 2])
+        #expect(DevelopingTicker.strip(of: roll, now: now + 3600, limit: 2).count == 2)
     }
 }

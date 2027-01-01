@@ -32,7 +32,7 @@ struct HorizonLevel: View {
     var body: some View {
         GeometryReader { proxy in
             Rectangle()
-                .fill(reading.isLevel ? Theme.green : Theme.amber)
+                .fill(reading.isLevel ? Color(hex: 0x7FD08A) : Color(hex: 0xFFD27A))
                 .frame(width: proxy.size.width * 0.4, height: 1)
                 .rotationEffect(.degrees(reading.angle))
                 .position(x: proxy.size.width / 2, y: proxy.size.height / 2)

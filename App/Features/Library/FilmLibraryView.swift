@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Film Library tab (PLAN 13.4): filter chips, 2-column stock grid, unlock-all CTA.
+/// Film tab (PLAN 13.4): every film with its canister and a picture it made.
 struct FilmLibraryView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var filter = LibraryFilter.all
     @State private var detail: FilmProfile?
     @State private var showsPaywall = false
-    @State private var flow = PurchaseFlow()
+    @State private var showsImport = false
 
     private var model: LibraryModel {
         LibraryModel(
@@ -18,112 +18,95 @@ struct FilmLibraryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.spacingM) {
-                header
-                chips
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Emulation box / spec").monoLabel(size: 10)
+                    Text(say("tab.library")).letters(.huge).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Text("Format: 135 film").monoLabel(size: 10)
+                    RoundButton(icon: "img", label: say("import.title")) { showsImport = true }
+                        .accessibilityIdentifier("library.import")
                 }
-                grid
-            }
-            .padding(.horizontal, Theme.spacingM)
-        }
-        .background(Theme.bg)
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .task { await env.purchases.loadProducts() }
-        .sheet(item: $detail) { FilmDetailSheet(profile: $0) }
-        .sheet(isPresented: $showsPaywall) { PaywallView() }
-    }
-
-    private var header: some View {
-        VStack(spacing: 6) {
-            Text("Film library").monoDisplay(size: 22)
-            HStack(spacing: 6) {
-                Circle().fill(Theme.amber).frame(width: 6, height: 6)
-                Text("\(model.ownedCount) of \(FilmCatalog.all.count) owned").monoLabel(size: 11, color: Theme.amber)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, Theme.spacingM)
-    }
-
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Theme.spacingS) {
-                ForEach(LibraryFilter.allCases, id: \.self) { item in
-                    let isSelected = item == filter
-                    Button { filter = item } label: {
-                        Text(item.title)
-                            .monoLabel(size: 11, color: isSelected ? Theme.bg : Theme.muted)
-                            .padding(.horizontal, 12)
-                            .frame(height: 36)
-                            .background(isSelected ? Theme.amber : Theme.card, in: RoundedRectangle(cornerRadius: Theme.boxRadius))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.boxRadius).strokeBorder(Theme.line, lineWidth: Theme.lineWidth))
+                .padding(.horizontal, Theme.pad)
+                Chips(values: LibraryFilter.allCases, selection: $filter) { $0.title }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 12)], spacing: 12) {
+                    ForEach(model.profiles(for: filter)) { film in
+                        Button { detail = film } label: { FilmCard(film: film, state: model.cardState(for: film)) }
+                            .buttonStyle(Press())
+                            .accessibilityIdentifier("library.card.\(film.id)")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
+                .padding(.horizontal, Theme.pad)
             }
+            .padding(.top, 8).padding(.bottom, 16)
+        }
+        .background(Theme.ground)
+        .safeAreaInset(edge: .bottom, spacing: 0) { if model.showsUnlockAll { offer } }
+        .task { await env.purchases.loadProducts() }
+        .fullScreenCover(item: $detail) { FilmDetailView(film: $0) }
+        .fullScreenCover(isPresented: $showsPaywall) { PaywallView() }
+        .fullScreenCover(isPresented: $showsImport) { ImportView() }
+    }
+
+    private var offer: some View {
+        Button { showsPaywall = true } label: {
+            HStack(spacing: 12) {
+                HStack(spacing: -12) {
+                    ForEach(["fuji400h", "ultramax400", "portra800"], id: \.self) { Canister(film: $0, width: 34) }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(say("film.buyAll", FilmCatalog.all.count, env.purchases.fullUnlockPrice)).letters(.strong, Color(hex: 0xFFF1E6))
+                    Text(say("buy.once")).letters(.small, Color(hex: 0xFFCFBD))
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Glyph("go", 20).foregroundStyle(Color(hex: 0xFFF1E6))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Color(hex: 0x8F2213), in: RoundedRectangle(cornerRadius: 20))
+            .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+        }
+        .buttonStyle(Press())
+        .padding(.horizontal, 12).padding(.bottom, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("library.unlockAll")
+    }
+}
+
+private struct FilmCard: View {
+    let film: FilmProfile
+    let state: FilmCardState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            FilmScene(film: film.id).frame(height: 150)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(film.displayName).letters(.strong).lineLimit(1).minimumScaleFactor(0.8)
+                Text(say("film.\(film.id).short")).letters(.small, Theme.soft).lineLimit(2, reservesSpace: false).minimumScaleFactor(0.9)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 12).padding(.top, 22).padding(.bottom, 12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .topLeading) { Canister(film: film.id, width: 54).padding(.leading, 12).padding(.top, 54) }
+        .overlay(alignment: .topTrailing) { badge.padding(.trailing, 10).padding(.top, 136) }
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var badge: some View {
+        switch state {
+        case .owned: pill(say("film.owned"), Theme.ink, Theme.card)
+        case .loaded: pill(say("film.chosen"), Theme.ink, Theme.card)
+        case let .locked(price): pill(price, Theme.onAccent, Theme.accent)
         }
     }
 
-    private var grid: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(model.profiles(for: filter)) { profile in
-                Button { tap(profile) } label: {
-                    FilmCard(
-                        title: profile.displayName,
-                        processCode: profile.processCode,
-                        iso: profile.iso,
-                        frames: profile.frames,
-                        tagline: profile.tagline,
-                        swatch: Color(hex: profile.swatchHex),
-                        state: model.cardState(for: profile),
-                        onSwatch: model.usesLightText(on: profile) ? Theme.text : Theme.bg
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("library.card.\(profile.id)")
-            }
-        }
-    }
-
-    private var footer: some View {
-        VStack(spacing: Theme.spacingS) {
-            if model.showsUnlockAll {
-                PrimaryButton(
-                    title: "Unlock all \(FilmCatalog.all.count) stocks — \(env.purchases.fullUnlockPrice)",
-                    systemImage: "lock.open"
-                ) {
-                    showsPaywall = true
-                }
-                .accessibilityIdentifier("library.unlockAll")
-            }
-            if let message = flow.message {
-                Text(verbatim: message).monoLabel(size: 10, color: Theme.muted)
-            }
-            Button {
-                Task { await flow.restore { try await env.purchases.restore() } }
-            } label: {
-                Text("Restore purchases").monoLabel(size: 10)
-            }
-            .disabled(flow.isBusy)
-        }
-        .padding(Theme.spacingM)
-        .frame(maxWidth: .infinity)
-        .background(Theme.bg)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.lineWidth) }
-    }
-
-    private func tap(_ profile: FilmProfile) {
-        if env.entitlements.isUnlocked(stockID: profile.id) {
-            Haptics.selection()
-            env.selectedStockID = profile.id
-        } else {
-            detail = profile
-        }
+    private func pill(_ text: String, _ ink: Color, _ fill: Color) -> some View {
+        Text(text).letters(.smallStrong, size: 13.5, ink).lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(fill, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.line.opacity(ink == Theme.ink ? 1 : 0)))
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 

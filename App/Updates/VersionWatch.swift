@@ -65,7 +65,7 @@ final class VersionWatch {
         do {
             let news = try JSONDecoder().decode(VersionNews.self, from: try await fetch())
             askedAt = now
-            notice = Self.notice(for: news, current: current, language: Locale.preferredLanguages.first ?? "en")
+            notice = Self.notice(for: news, current: current, language: Look.shared.code)
                 .flatMap { isSnoozed($0, now: now) ? nil : $0 }
         } catch {
             Log.network.info("no version news: \(error.localizedDescription, privacy: .public)")

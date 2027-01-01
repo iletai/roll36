@@ -1,270 +1,187 @@
 import SwiftUI
 import UIKit
 
-/// Presented as a sheet from the Viewfinder top bar (PLAN 13.7).
+/// Presented as a sheet from the camera (PLAN 13.7).
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var model = SettingsModel()
     @State private var restore = PurchaseFlow()
-    @State private var confirmsDelete = false
+    @State private var ask: Ask?
+    @State private var notice: String?
     @State private var showsGuide = false
+    @State private var showsPaywall = false
+    @Bindable private var look = Look.shared
 
-    @AppStorage("camera_default_zoom") private var defaultZoom = "28mm"
-    @AppStorage("camera_frame_aspect") private var frameAspect = CameraFrameAspect.ratio4_3.rawValue
-    @AppStorage("camera_haptics") private var cameraHaptics = true
-    @AppStorage("camera_show_grid") private var cameraShowGrid = false
+    @AppStorage(CameraDefaultZoom.key) private var zoom = CameraDefaultZoom.mm35.rawValue
+    @AppStorage(CameraFrameAspect.key) private var aspect = CameraFrameAspect.ratio4_3.rawValue
+    @AppStorage(Haptics.key) private var haptics = true
+    @AppStorage("camera_show_grid") private var grid = false
+    @AppStorage(DevelopReminder.key) private var reminds = true
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.spacingL) {
-                    guide
-                    camera
-                    purchases
-                    language
-                    legal
-                    about
-                    data
-                }
-                .padding(Theme.spacingM)
-            }
-            .background(Theme.bg)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .accessibilityLabel("Done")
-                }
-            }
-        }
-        .sheet(isPresented: $showsGuide) {
-            GuideView()
-        }
-        .preferredColorScheme(.dark)
-        .tint(Theme.amber)
-    }
-
-    private var guide: some View {
-        section("Guide") {
-            Button {
-                showsGuide = true
-            } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("User Guide").monoLabel(size: 12, color: Theme.text)
-                        Text("Hướng dẫn & Quy trình nhiếp ảnh analog").bodyText(color: Theme.muted).font(.footnote)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                owned
+                box {
+                    row(say("settings.language")) {
+                        Segments(values: AppLanguage.allCases, selection: $look.language) {
+                            $0 == .system ? say("settings.system") : $0 == .vi ? "Tiếng Việt" : "English"
+                        }
                     }
-                    Spacer()
-                    Image(systemName: "book.pages")
-                        .foregroundStyle(Theme.amber)
-                    Image(systemName: "chevron.right")
-                        .foregroundStyle(Theme.muted)
-                }
-                .padding(Theme.spacingM)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("User Guide")
-        }
-    }
-
-    private var camera: some View {
-        section("Camera") {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Default Zoom").monoLabel(size: 12, color: Theme.text)
-                    Text("Ống kính mặc định").bodyText(color: Theme.muted).font(.footnote)
-                }
-                Spacer()
-                Picker("Default Zoom", selection: $defaultZoom) {
-                    ForEach(CameraDefaultZoom.allCases) { zoom in
-                        Text(zoom.title).tag(zoom.rawValue)
+                    line
+                    row(say("settings.theme")) {
+                        Segments(values: AppTheme.allCases, selection: $look.theme) { say("theme.\($0.rawValue)") }
                     }
                 }
-                .pickerStyle(.menu)
-                .tint(Theme.amber)
-            }
-            .padding(Theme.spacingM)
-
-            divider
-
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Frame Size").monoLabel(size: 12, color: Theme.text)
-                    Text("Tỉ lệ khung hình").bodyText(color: Theme.muted).font(.footnote)
+                box {
+                    row(say("settings.lens")) {
+                        Segments(values: CameraDefaultZoom.allCases.map(\.rawValue), selection: $zoom) { CameraDefaultZoom(rawValue: $0)?.title ?? $0 }
+                    }
+                    line
+                    row(say("settings.shape"), say("settings.shapeText")) {
+                        Segments(values: CameraFrameAspect.allCases.map(\.rawValue), selection: $aspect) { $0 }
+                    }
+                    line
+                    row(say("settings.haptics")) { Lever(label: say("settings.haptics"), isOn: $haptics) }
+                    line
+                    row(say("settings.grid")) { Lever(label: say("settings.grid"), isOn: $grid) }
+                    line
+                    row(say("settings.reminder")) { Lever(label: say("settings.reminder"), isOn: $reminds) }
                 }
+                box {
+                    button(say("guide.title")) { showsGuide = true }
+                    line
+                    button(say("restore"), isBusy: restore.isBusy) {
+                        Task {
+                            await restore.restore { try await env.purchases.restore() }
+                            notice = restore.message
+                        }
+                    }
+                    .accessibilityIdentifier("settings.restore")
+                    line
+                    link(say("terms"), LegalLinks.terms)
+                    line
+                    link(say("privacy"), LegalLinks.privacy)
+                }
+                box {
+                    button(say("delete.title"), color: Theme.red, isBusy: model.isDeleting, action: askDelete)
+                        .accessibilityIdentifier("settings.delete")
+                }
+                Text(verbatim: version).letters(.small, Theme.soft).frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, Theme.pad).padding(.bottom, 24)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Text(say("settings")).letters(.title).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Picker("Frame Size", selection: $frameAspect) {
-                    ForEach(CameraFrameAspect.allCases) { aspect in
-                        Text(aspect.title).tag(aspect.rawValue)
+                RoundButton(icon: "x", label: say("close")) { dismiss() }.accessibilityIdentifier("settings.close")
+            }
+            .padding(.horizontal, Theme.pad).padding(.top, 16).padding(.bottom, 10)
+            .background(Theme.ground)
+        }
+        .background(Theme.ground.ignoresSafeArea())
+        .notice($notice)
+        .ask($ask)
+        .sheet(isPresented: $showsGuide) { GuideView() }
+        .fullScreenCover(isPresented: $showsPaywall) { PaywallView() }
+        .presentationCornerRadius(28)
+        .task { await env.purchases.loadProducts() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("settings")
+    }
+
+    private var version: String {
+        let name = say("settings.version", SettingsModel.versionString())
+        // Prod builds hide the environment name.
+        return AppConfiguration.environment == .prod ? name : "\(name) \(AppConfiguration.environment.rawValue)"
+    }
+
+    private var owned: some View {
+        Button {
+            guard !env.entitlements.hasFullUnlock else { return }
+            showsPaywall = true
+        } label: {
+            HStack(spacing: 14) {
+                Canister(film: env.selectedStockID, width: 42)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SettingsModel.ownedText(for: env.entitlements)).letters(.strong)
+                    if !env.entitlements.hasFullUnlock {
+                        Text(say("film.buyAll", FilmCatalog.all.count, env.purchases.fullUnlockPrice)).letters(.small, Theme.soft)
                     }
                 }
-                .pickerStyle(.menu)
-                .tint(Theme.amber)
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if !env.entitlements.hasFullUnlock { Glyph("go", 20).foregroundStyle(Theme.soft) }
             }
-            .padding(Theme.spacingM)
-
-            divider
-
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Haptic Feedback").monoLabel(size: 12, color: Theme.text)
-                    Text("Phản hồi rung khi chụp").bodyText(color: Theme.muted).font(.footnote)
-                }
-                Spacer()
-                Toggle("", isOn: $cameraHaptics)
-                    .labelsHidden()
-                    .tint(Theme.amber)
-            }
-            .padding(Theme.spacingM)
-
-            divider
-
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Framing Grid").monoLabel(size: 12, color: Theme.text)
-                    Text("Lưới bố cục 3x3 trong kính ngắm").bodyText(color: Theme.muted).font(.footnote)
-                }
-                Spacer()
-                Toggle("", isOn: $cameraShowGrid)
-                    .labelsHidden()
-                    .tint(Theme.amber)
-            }
-            .padding(Theme.spacingM)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
         }
+        .buttonStyle(Press())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings.owned")
     }
 
-    private var purchases: some View {
-        section("Purchases") {
-            row(SettingsModel.ownedText(for: env.entitlements), color: Theme.text)
-            divider
-            Button {
-                Task { await restore.restore { try await env.purchases.restore() } }
-            } label: {
-                HStack {
-                    Text("Restore purchases").monoLabel(size: 12, color: Theme.text)
-                    Spacer()
-                    if restore.isBusy { ProgressView() }
-                }
-                .padding(Theme.spacingM)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(restore.isBusy)
-            .accessibilityLabel("Restore purchases")
-            if let message = restore.message {
-                divider
-                row(message)
-            }
-        }
-    }
-
-    private var language: some View {
-        section("Language") {
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Open iOS Settings").monoLabel(size: 12, color: Theme.text)
-                        Spacer()
-                        Image(systemName: "arrow.up.right").foregroundStyle(Theme.muted)
-                    }
-                    Text("The language is chosen per app in iOS Settings.")
-                        .bodyText(color: Theme.muted).font(.footnote)
-                }
-                .padding(Theme.spacingM)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open iOS Settings")
-            .accessibilityHint("The language is chosen per app in iOS Settings.")
-        }
-    }
-
-    private var legal: some View {
-        section("Legal") {
-            if let terms = LegalLinks.terms { linkRow("Terms of Use", terms) }
-            divider
-            if let privacy = LegalLinks.privacy { linkRow("Privacy Policy", privacy) }
-        }
-    }
-
-    private var about: some View {
-        section("About") {
-            row("Version \(SettingsModel.versionString())", color: Theme.text)
-            // Prod builds hide the environment name.
-            if AppConfiguration.environment != .prod {
-                divider
-                row("Environment \(AppConfiguration.environment.rawValue)")
-            }
-        }
-    }
-
-    private var data: some View {
-        section("Data") {
-            Button(role: .destructive) { confirmsDelete = true } label: {
-                HStack {
-                    Text("Delete all data").monoLabel(size: 12, color: Theme.red)
-                    Spacer()
-                    if model.isDeleting { ProgressView() }
-                }
-                .padding(Theme.spacingM)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(model.isDeleting)
-            .accessibilityLabel("Delete all data")
-            .confirmationDialog("Delete all data?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-                Button("Delete all data", role: .destructive) {
-                    Task { await model.deleteAll(in: env) }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Every roll and photo on this device is removed. This cannot be undone.")
-            }
-            if let message = model.deleteMessage {
-                divider
-                row(message)
+    private func askDelete() {
+        ask = Ask(title: say("delete.ask"), text: say("delete.text"), yes: say("delete.yes"), isDanger: true) {
+            Task {
+                await model.deleteAll(in: env)
+                notice = model.deleteMessage
             }
         }
     }
 
     // MARK: - Building blocks
 
-    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacingS) {
-            Text(title).monoLabel(size: 10).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0, content: content)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .monoBox(fill: Theme.card, radius: Theme.cardRadius)
-        }
+    private func box(@ViewBuilder _ rows: () -> some View) -> some View {
+        VStack(spacing: 0, content: rows).background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func row(_ text: String, color: Color = Theme.muted) -> some View {
-        Text(text).bodyText(color: color).font(.subheadline)
-            .padding(Theme.spacingM)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
+    private var line: some View { Theme.line.frame(height: 1).padding(.leading, 14) }
 
-    private func linkRow(_ title: LocalizedStringKey, _ url: URL) -> some View {
-        Link(destination: url) {
-            HStack {
-                Text(title).monoLabel(size: 12, color: Theme.text)
-                Spacer()
-                Image(systemName: "arrow.up.right").foregroundStyle(Theme.muted)
+    /// The control goes under the name when letters are large.
+    private func row(_ name: String, _ text: String? = nil, @ViewBuilder control: () -> some View) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                label(name, text)
+                Spacer(minLength: 6)
+                control()
             }
-            .padding(Theme.spacingM)
-            .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 6) {
+                label(name, text)
+                control()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .frame(minHeight: 54)
+    }
+
+    private func label(_ name: String, _ text: String?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).letters(.body)
+            if let text { Text(text).letters(.small, Theme.soft) }
         }
     }
 
-    private var divider: some View {
-        Theme.line.frame(height: Theme.lineWidth)
+    private func button(_ name: String, color: Color = Theme.ink, isBusy: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) { line(name, color, isBusy) }.buttonStyle(Press()).disabled(isBusy)
+    }
+
+    @ViewBuilder private func link(_ name: String, _ url: URL?) -> some View {
+        if let url { Link(destination: url) { line(name, Theme.ink, false) }.buttonStyle(Press()) }
+    }
+
+    private func line(_ name: String, _ color: Color, _ isBusy: Bool) -> some View {
+        HStack {
+            Text(name).letters(.body, color).multilineTextAlignment(.leading)
+            Spacer()
+            if isBusy { Spinner() } else { Glyph("go", 20).foregroundStyle(Theme.soft) }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 54)
+        .contentShape(Rectangle())
     }
 }
 

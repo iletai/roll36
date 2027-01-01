@@ -2,7 +2,10 @@ import Foundation
 
 /// The 14 stocks of v1 (PLAN §7.4). The four PLAN fixtures are verbatim; the rest are starting points to tune against real film scans.
 nonisolated enum FilmCatalog {
-    static let all: [FilmProfile] = [
+    static let all: [FilmProfile] = firstLooks.map(\.tuned)
+
+    /// As 1.0 developed them: only for rolls that were in the camera when the app was updated.
+    private static let firstLooks: [FilmProfile] = [
         portra400, ektar100, fuji400h, gold200, ultramax400,
         trix400, hp5, acros100,
         cinestill800t, portra800,
@@ -10,10 +13,14 @@ nonisolated enum FilmCatalog {
         velvia50, provia100
     ]
 
-    static let free: FilmProfile = portra400
+    static let free: FilmProfile = portra400.tuned
 
     static func profile(id: String) -> FilmProfile? {
         all.first { $0.id == id }
+    }
+
+    static func firstLook(id: String) -> FilmProfile? {
+        firstLooks.first { $0.id == id }
     }
 
     static func profiles(in group: FilmProfile.Group) -> [FilmProfile] {

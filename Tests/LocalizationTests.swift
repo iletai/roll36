@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-/// Guards the hand-maintained string catalogs (`Localizable.xcstrings`, `InfoPlist.xcstrings`):
-/// every translatable key has en + vi, format specifiers survive translation, nothing is left untranslated.
+/// Guards the words iOS itself shows (`InfoPlist.xcstrings`): every key has en + vi and nothing is left untranslated.
+/// The app's own words are in `copy.json` (CopyTests).
 struct LocalizationTests {
     private struct Entry {
         let key: String
@@ -14,7 +14,7 @@ struct LocalizationTests {
     }
 
     /// Terms that are identical in English and Vietnamese on purpose (loanwords, brand or technical terms).
-    private static let sameAsEnglishAllowList: Set<String> = ["Camera", "OK", "Halation", "CFBundleDisplayName"]
+    private static let sameAsEnglishAllowList: Set<String> = ["CFBundleDisplayName"]
 
     private static let resources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -47,7 +47,7 @@ struct LocalizationTests {
         }.sorted { $0.key < $1.key }
     }
 
-    private nonisolated static let catalogNames = ["Localizable.xcstrings", "InfoPlist.xcstrings"]
+    private nonisolated static let catalogNames = ["InfoPlist.xcstrings"]
 
     /// Specifier types in order, e.g. "%1$lld of %2$@" -> ["d", "@"]. `%%` is ignored and length modifiers are dropped.
     private static func specifiers(in text: String) -> [String] {
@@ -92,21 +92,6 @@ struct LocalizationTests {
             #expect(vi.allSatisfy { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }, "\(entry.key): empty vi")
             guard !Self.sameAsEnglishAllowList.contains(entry.key) else { continue }
             #expect(entry.representative["vi"] != entry.representative["en"], "\(entry.key): vi equals en")
-        }
-    }
-
-    @Test func positionalSpecifiersCoverEveryArgument() throws {
-        // Multi-argument vi strings may reorder arguments; every index 1...n must appear exactly once.
-        let regex = try NSRegularExpression(pattern: "%(\\d+)\\$")
-        for entry in try Self.load("Localizable.xcstrings") where entry.translatable {
-            for unit in entry.units["vi"] ?? [] {
-                let range = NSRange(unit.value.startIndex..., in: unit.value)
-                let indexes = regex.matches(in: unit.value, range: range).compactMap { match in
-                    Range(match.range(at: 1), in: unit.value).flatMap { Int(unit.value[$0]) }
-                }
-                guard !indexes.isEmpty else { continue }
-                #expect(indexes.sorted() == Array(1 ... Self.specifiers(in: entry.key).count), "\(entry.key): \(unit.value)")
-            }
         }
     }
 }

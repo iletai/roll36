@@ -59,9 +59,10 @@ targets:
       path: App/Info.plist
       properties:
         # Xcode silently drops INFOPLIST_KEY_<custom> build settings, so every custom key lives here.
-        UILaunchScreen: {}
-        # The app is dark only on purpose (PLAN.md 3.1).
-        UIUserInterfaceStyle: Dark
+        UILaunchScreen:
+          UIColorName: Ground
+        UIAppFonts:
+          - Archivo.ttf
         NSCameraUsageDescription: ROLL 36 needs the camera to expose frames onto your film roll.
         NSPhotoLibraryUsageDescription: ROLL 36 saves developed frames to your photo library and applies film stocks to photos you pick.
         NSPhotoLibraryAddUsageDescription: ROLL 36 saves developed frames to your photo library.

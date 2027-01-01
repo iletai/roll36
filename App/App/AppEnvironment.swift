@@ -18,6 +18,7 @@ final class AppEnvironment {
     let journal: CaptureJournal
     let reminder: DevelopReminder
     let versions: VersionWatch
+    let favourites: Favourites
     /// The rolls on disk could not be opened: nothing may be shot, or it would be lost on the next launch.
     let storageFailed: Bool
     @ObservationIgnored private var taps: ReminderTaps?
@@ -27,6 +28,10 @@ final class AppEnvironment {
     /// Stock loaded into the next roll; changing it never touches a roll that is already shooting.
     /// Lets deep flows (e.g. loading a new roll from a contact sheet) jump to the camera.
     var selectedTab = AppTab.camera
+    /// A question over the whole screen, asked from one of the tabs.
+    var ask: Ask?
+    /// First launch of 1.1: rolls that were loaded earlier keep the colours they were started with.
+    let newLooksSince: Date
 
     var selectedStockID: String {
         didSet { defaults.set(selectedStockID, forKey: Self.selectedStockKey) }
@@ -34,6 +39,7 @@ final class AppEnvironment {
 
     private let defaults: UserDefaults
     private static let selectedStockKey = "selectedStockID"
+    private static let newLooksKey = "looks.second.since"
 
     init(
         modelContainer: ModelContainer,
@@ -56,10 +62,20 @@ final class AppEnvironment {
         self.journal = journal ?? CaptureJournal(directory: imageStore.directory.appending(path: "Undeveloped", directoryHint: .isDirectory))
         self.reminder = DevelopReminder(center: notifications)
         self.versions = VersionWatch(defaults: defaults)
+        self.favourites = Favourites(defaults: defaults)
         self.storageFailed = storageFailed
         self.defaults = defaults
+        let since = defaults.object(forKey: Self.newLooksKey) as? Date ?? .now
+        defaults.set(since, forKey: Self.newLooksKey)
+        newLooksSince = since
         let saved = defaults.string(forKey: Self.selectedStockKey)
         self.selectedStockID = saved.flatMap(FilmCatalog.profile(id:))?.id ?? FilmCatalog.free.id
+    }
+
+    /// The film a roll is developed with.
+    func film(for roll: Roll) -> FilmProfile {
+        let known = roll.createdAt < newLooksSince ? FilmCatalog.firstLook(id: roll.stockID) : FilmCatalog.profile(id: roll.stockID)
+        return known ?? FilmCatalog.free
     }
 
     var selectedStock: FilmProfile {
@@ -102,6 +118,14 @@ final class AppEnvironment {
         }
     }
 
+    /// A frame ready to leave the app.
+    func exportable(_ shot: Shot) -> ExportableFrame {
+        ExportableFrame(
+            filename: shot.imageFilename, takenAt: shot.capturedAt, imageStore: imageStore, filmEngine: filmEngine,
+            watermark: !entitlements.removesWatermark
+        )
+    }
+
     func delete(_ roll: Roll) async throws {
         reminder.cancel(rollID: roll.id)
         try await repository.delete(roll)
@@ -109,6 +133,7 @@ final class AppEnvironment {
 
     func deleteEverything() async throws {
         reminder.cancelAll()
+        favourites.forgetAll()
         await journal.clear()
         try await repository.deleteAll()
     }
@@ -126,7 +151,7 @@ final class AppEnvironment {
             }
             do {
                 let jpeg = try await filmEngine.process(
-                    raw, profile: FilmCatalog.profile(id: roll.stockID) ?? FilmCatalog.free, aspect: .chosen
+                    raw, profile: film(for: roll), aspect: .chosen
                 )
                 _ = try await repository.appendShot(jpeg: jpeg, to: roll, takenAt: ticket.takenAt)
                 await journal.forget(ticket)

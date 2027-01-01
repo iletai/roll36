@@ -32,11 +32,11 @@ final class ViewfinderViewModel {
             }
         }
 
-        var title: LocalizedStringKey {
+        var title: String {
             switch self {
-            case .mm28: "28MM"
-            case .mm35: "35MM 1X"
-            case .mm50: "50MM"
+            case .mm28: "28"
+            case .mm35: "35"
+            case .mm50: "50"
             }
         }
     }
@@ -72,8 +72,8 @@ final class ViewfinderViewModel {
     private(set) var exposureBias = 0.0
     /// Bumped after every capture; the view turns it into the black shutter flash.
     private(set) var flashCount = 0
-    private(set) var errorMessage: LocalizedStringKey = ""
-    private(set) var notice: LocalizedStringKey?
+    private(set) var errorMessage = ""
+    var notice: String?
     var paywall: PaywallRequest?
     var showStockPicker = false
 
@@ -120,6 +120,9 @@ final class ViewfinderViewModel {
         return env.selectedStock
     }
 
+    /// The film of the closed roll that waits to be developed.
+    var closedFilm: FilmProfile { rollStockID.flatMap(FilmCatalog.profile(id:)) ?? env.selectedStock }
+
     /// Non-nil only while a roll in the tank blocks developing the closed one (free tier). A purchase ends it at once.
     var waitingUntil: Date? { env.entitlements.canDevelopInParallel ? nil : tankBusyUntil }
 
@@ -136,7 +139,7 @@ final class ViewfinderViewModel {
         do {
             try await env.camera.start()
         } catch {
-            fail("Camera unavailable")
+            fail(say("camera.broken"))
             return false
         }
         await env.camera.setZoom(lens.zoom)
@@ -180,7 +183,7 @@ final class ViewfinderViewModel {
             capacity = roll?.capacity ?? 36
             rollStockID = roll?.stockID
         } catch {
-            fail("Could not read the film roll")
+            fail(say("roll.unreadable"))
             return
         }
         guard cameraReady, state != .captureError else { return }
@@ -232,7 +235,7 @@ final class ViewfinderViewModel {
             raw = try await env.camera.capture()
         } catch {
             isCapturing = false
-            fail("Could not save the frame")
+            fail(say("frame.notSaved"))
             return
         }
         let takenAt = Date.now
@@ -241,7 +244,7 @@ final class ViewfinderViewModel {
         // On disk first: the app may be closed while the frame waits for its turn.
         let ticket = await env.journal.keep(raw, rollID: roll.id, takenAt: takenAt)
         queue.append(QueuedFrame(
-            raw: raw, roll: roll, profile: FilmCatalog.profile(id: roll.stockID) ?? FilmCatalog.free, takenAt: takenAt, ticket: ticket
+            raw: raw, roll: roll, profile: env.film(for: roll), takenAt: takenAt, ticket: ticket
         ))
         isCapturing = false
         if state == .saving, pending < Self.maxPending { state = .ready }
@@ -267,7 +270,7 @@ final class ViewfinderViewModel {
                     if let ticket = job.ticket { await env.journal.forget(ticket) }
                 } catch {
                     Log.camera.error("Queued frame failed: \(error)")
-                    fail("Could not save the frame")
+                    fail(say("frame.notSaved"))
                 }
                 pending -= 1
                 if state == .saving { state = .ready }
@@ -288,21 +291,17 @@ final class ViewfinderViewModel {
         do {
             try env.startDeveloping(roll)
             refresh()
-            notice = "Roll sent to Darkroom to develop"
+            notice = say("camera.sent")
         } catch RollRepository.RollError.developingLimitReached {
             paywall = PaywallRequest()
         } catch {
-            fail("Could not start developing")
+            fail(say("roll.noDevelop"))
         }
     }
 
     /// The stock is baked in when a frame is shot, so it stays fixed until the roll ends.
     func explainLockedStock() {
-        notice = "Film is loaded in the camera. Change stock after this roll."
-    }
-
-    func dismissNotice() {
-        notice = nil
+        notice = say("camera.filmLocked")
     }
 
     /// Loads the selected stock into a new roll; a locked stock opens the paywall instead.
@@ -313,6 +312,15 @@ final class ViewfinderViewModel {
             return
         }
         mutate { _ = try env.repository.startRoll(stockID: profile.id) }
+    }
+
+    /// The film shelf: puts this film into the camera, or asks to buy it first. True when it was loaded.
+    @discardableResult
+    func load(_ profile: FilmProfile) -> Bool {
+        guard canChangeStock, isUnlocked(profile) else { return false }
+        env.selectedStockID = profile.id
+        loadSelectedStock()
+        return true
     }
 
     /// Stock picker: unlocked stocks become the next roll's stock, locked ones open the paywall.
@@ -344,11 +352,11 @@ final class ViewfinderViewModel {
             try change()
             refresh()
         } catch {
-            fail("Could not update the film roll")
+            fail(say("roll.notChanged"))
         }
     }
 
-    private func fail(_ message: LocalizedStringKey) {
+    private func fail(_ message: String) {
         errorMessage = message
         state = .captureError
     }

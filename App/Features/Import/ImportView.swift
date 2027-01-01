@@ -1,13 +1,15 @@
 import PhotosUI
 import SwiftUI
 
-/// Presented full screen from the Darkroom header (DECISIONS D8): pick a photo, choose a stock, develop it.
+/// Any film on a photo that is already on the phone (DECISIONS D8). Looking is free for every film; keeping the result is not
+/// for films that are not owned.
 struct ImportView: View {
+    var film: FilmProfile?
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ImportContent(model: ImportViewModel(env: env)) { dismiss() }
+        ImportContent(model: ImportViewModel(env: env, film: film)) { dismiss() }
     }
 }
 
@@ -16,6 +18,7 @@ private struct ImportContent: View {
     let close: () -> Void
     @Environment(AppEnvironment.self) private var env
     @State private var pickerItem: PhotosPickerItem?
+    @State private var picks = false
 
     init(model: ImportViewModel, close: @escaping () -> Void) {
         _model = State(initialValue: model)
@@ -24,49 +27,25 @@ private struct ImportContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.spacingL) {
-                    introLine
-                    if model.image == nil {
-                        PhotosPicker(selection: $pickerItem, matching: .images) {
-                            NegativeFrame(
-                                image: nil,
-                                originalImage: nil,
-                                filmName: model.stock.displayName,
-                                isBusy: model.isPreviewing
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens your photo library")
-                    } else {
-                        VStack(alignment: .trailing, spacing: 8) {
-                            NegativeFrame(
-                                image: model.image,
-                                originalImage: model.originalThumbnail,
-                                filmName: model.stock.displayName,
-                                isBusy: model.isPreviewing
-                            )
-
-                            PhotosPicker(selection: $pickerItem, matching: .images) {
-                                ChangePhotoBadge()
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Change photo")
-                        }
-                    }
-                    emulsionSelector
-                    calibrationMatrix
-                    if let message = model.errorMessage {
-                        Text(message).monoLabel(size: 11, color: Theme.red)
-                    }
+            HStack {
+                Text(say("import.title")).letters(.heading).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if model.originalThumbnail != nil {
+                    RoundButton(icon: "img", label: say("import.change")) { picks = true }
                 }
-                .padding(Theme.spacingM)
+                RoundButton(icon: "x", label: say("close"), action: close).accessibilityIdentifier("import.close")
             }
-            actions
-                .padding(Theme.spacingM)
+            .padding(.horizontal, Theme.pad).padding(.top, 8).padding(.bottom, 12)
+            picture.frame(maxHeight: .infinity).padding(.horizontal, Theme.pad)
+            films.padding(.top, 14)
+            VStack(spacing: 10) {
+                if let message = model.errorMessage { Text(message).letters(.small, Theme.red).multilineTextAlignment(.center) }
+                actions
+            }
+            .padding(.horizontal, Theme.pad).padding(.vertical, 12)
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .background(Theme.ground.ignoresSafeArea())
+        .photosPicker(isPresented: $picks, selection: $pickerItem, matching: .images)
         .task(id: pickerItem) {
             guard let item = pickerItem else { return }
             if let data = try? await item.loadTransferable(type: Data.self) {
@@ -76,219 +55,121 @@ private struct ImportContent: View {
             }
         }
         .onChange(of: env.entitlements.isImportUnlimited) { _, _ in model.refreshQuota() }
-        .sheet(item: $model.paywall) { PaywallView(highlightStockID: $0.stockID) }
+        .fullScreenCover(item: $model.paywall) { PaywallView(highlightStockID: $0.stockID) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("import")
         #if DEBUG
-            .task { await seedIfRequested() }
+            .task { if let photo = DemoSeed.importPhoto { await model.load(photo) } }
         #endif
     }
 
-    // MARK: - Sections
-
-    private var header: some View {
-        ZStack {
-            VStack(spacing: 2) {
-                HStack(spacing: 6) {
-                    Rectangle().fill(Theme.amber).frame(width: 6, height: 6)
-                    Text("Darkroom").monoDisplay(size: 20)
-                }
-                Text("// Lab import station").monoLabel(size: 10, color: Theme.amber)
+    @ViewBuilder private var picture: some View {
+        if let original = model.originalThumbnail, let developed = model.image {
+            Compare(name: model.stock.displayName) {
+                Image(uiImage: original).resizable().scaledToFill()
+            } after: {
+                Image(uiImage: developed).resizable().scaledToFill()
             }
+            .aspectRatio(original.size, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(alignment: .bottom) {
+                if model.isPreviewing {
+                    HStack(spacing: 8) {
+                        Spinner(color: .white, size: 18)
+                        Text(say("import.previewing")).letters(.smallStrong, .white)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Theme.veil, in: Capsule())
+                    .padding(.bottom, 14)
+                }
+            }
+        } else {
+            Button { picks = true } label: {
+                VStack(spacing: 14) {
+                    Canister(film: model.stock.id, kind: .stand, width: 220)
+                    Text(say("import.pickTitle")).letters(.heading)
+                    Text(say("import.pickText")).letters(.body, Theme.soft)
+                    HStack(spacing: 8) {
+                        Glyph("plus", 20)
+                        Text(say("import.pick")).letters(.strong, Theme.onAccent)
+                    }
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 22).frame(minHeight: 48)
+                    .background(Theme.accent, in: Capsule())
+                }
+                .multilineTextAlignment(.center)
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Press())
             .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            HStack {
-                Button(action: close) {
-                    Image(systemName: "chevron.left")
-                        .foregroundStyle(Theme.text)
-                        .frame(width: 44, height: 44)
-                        .monoBox()
-                }
-                .accessibilityLabel("Close")
-                Spacer()
-            }
-        }
-        .padding(.horizontal, Theme.spacingM)
-        .padding(.vertical, Theme.spacingS)
-    }
-
-    private var introLine: some View {
-        HStack(spacing: Theme.spacingS) {
-            Rectangle().fill(Theme.amber).frame(width: 6, height: 6)
-            Text("Apply emulsion to existing frame").monoLabel(size: 11, color: Theme.text)
+            .accessibilityIdentifier("import.pick")
         }
     }
 
-    private var emulsionSelector: some View {
-        VStack(alignment: .leading, spacing: Theme.spacingS) {
-            HStack {
-                Text("Emulsion selector [\(FilmCatalog.all.count) profiles]").monoLabel(size: 11, color: Theme.text)
-                Spacer()
-                Text("135 format // 36 exp").monoLabel(size: 10)
-            }
+    private var films: some View {
+        ScrollViewReader { scroll in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(FilmCatalog.all) { profile in
-                        EmulsionTile(profile: profile, isSelected: profile.id == model.stock.id, isLocked: model.isLocked(profile))
-                            .onTapGesture { model.select(profile) }
-                            .accessibilityAddTraits(.isButton)
+                HStack(spacing: 10) {
+                    ForEach(FilmCatalog.all) { film in
+                        let isOn = film.id == model.stock.id
+                        Button {
+                            Haptics.selection()
+                            model.select(film)
+                        } label: {
+                            VStack(spacing: 4) {
+                                Canister(film: film.id, width: 46)
+                                Text(film.displayName).letters(isOn ? .smallStrong : .small, size: 12.5, isOn ? Theme.ink : Theme.soft)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                Glyph(model.isLocked(film) ? "lock" : "ok", 14).foregroundStyle(model.isLocked(film) ? Theme.soft : Theme.accent)
+                            }
+                            .frame(width: 82)
+                            .padding(.vertical, 8)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isOn ? Theme.accent : .clear, lineWidth: 2.5))
+                        }
+                        .buttonStyle(Press())
+                        .id(film.id)
+                        .accessibilityLabel(Text(film.displayName))
+                        .accessibilityValue(Text(model.isLocked(film) ? say("film.notOwned") : say("film.owned")))
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                        .accessibilityIdentifier("import.film.\(film.id)")
                     }
                 }
+                .padding(.horizontal, Theme.pad)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
-            .padding(.horizontal, -Theme.spacingM)
-            .contentMargins(.horizontal, Theme.spacingM, for: .scrollContent)
+            .onAppear { scroll.scrollTo(model.stock.id, anchor: .center) }
         }
-    }
-
-    private var calibrationMatrix: some View {
-        VStack(alignment: .leading, spacing: Theme.spacingS) {
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: "flask")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.amber)
-                    Text("Film recipe").monoLabel(size: 11, color: Theme.text)
-                }
-                Spacer()
-                Text(model.stock.processCode)
-                    .monoLabel(size: 10, color: Theme.amber)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .monoBox(fill: Theme.surface, radius: 3)
-            }
-
-            HStack(spacing: 0) {
-                cell("Process", model.stock.processCode)
-                separator
-                cell("Grain", String(format: "%.1f RMS", model.stock.grainIntensity * 10))
-                separator
-                cell("Temp", "38.0°C")
-                separator
-                cell("Cycle", "30s INT")
-            }
-            .padding(.vertical, 10)
-            .monoBox(fill: Theme.card, radius: Theme.cardRadius)
-        }
-    }
-
-    private var separator: some View {
-        Rectangle()
-            .fill(Theme.line)
-            .frame(width: Theme.lineWidth, height: 24)
-    }
-
-    private func cell(_ title: LocalizedStringKey, _ value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(title).monoLabel(size: 9, color: Theme.muted)
-            Text(verbatim: value).monoLabel(size: 11, color: Theme.amber).lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var actions: some View {
         if model.phase == .developed {
-            VStack(spacing: Theme.spacingS) {
-                Label("Frame developed", systemImage: "checkmark.circle")
-                    .monoLabel(size: 12, color: Theme.green)
-                PrimaryButton(title: "Try another stock", systemImage: "arrow.triangle.2.circlepath") {
-                    model.tryAnotherStock()
-                }
-                PrimaryButton(title: "Import another", systemImage: "photo.badge.plus") {
+            Text(say("import.done")).letters(.smallStrong, size: 15, Theme.soft).multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                BigButton(title: say("import.again"), icon: "roll", kind: .second) { model.tryAnotherStock() }
+                BigButton(title: say("import.another"), icon: "plus") {
                     pickerItem = nil
                     model.reset()
                 }
-                PrimaryButton(title: "Close", style: .secondary, action: close)
             }
-        } else {
-            VStack(spacing: Theme.spacingS) {
-                if model.isStockLocked, model.phase == .ready {
-                    HStack(spacing: Theme.spacingS) {
-                        Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.amber)
-                        Text("Locked stock — tap Develop to unlock")
-                            .monoLabel(size: 10, color: Theme.amber)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                PrimaryButton(title: ctaTitle, systemImage: model.isStockLocked ? "lock.fill" : "flask") {
-                    Task { await model.develop() }
-                }
-                .disabled(!model.canDevelop)
-                .opacity(model.phase == .empty ? 0.6 : model.canDevelop ? 1 : 0.4)
+        } else if model.phase != .empty {
+            if model.isStockLocked {
+                BigButton(title: say("import.buy", model.stock.displayName), icon: "lock") { Task { await model.develop() } }
+                    .disabled(!model.canDevelop)
+                    .accessibilityIdentifier("import.buy")
+            } else {
+                BigButton(title: say("import.develop"), icon: "tank", isBusy: model.phase == .developing) { Task { await model.develop() } }
+                    .disabled(!model.canDevelop)
+                    .accessibilityIdentifier("import.develop")
+            }
+            if let left = model.remaining, !model.isStockLocked {
+                Text(count("import.left", left)).letters(.small, Theme.soft)
+            } else {
+                Text(say(model.isStockLocked ? "import.lookFree" : "import.where")).letters(.small, Theme.soft)
             }
         }
-    }
-
-    private var ctaTitle: LocalizedStringKey {
-        if model.phase == .developing { return "Developing…" }
-        if model.phase == .empty { return "Pick a photo first" }
-        if model.isStockLocked { return "Develop frame — unlock required" }
-        if let left = model.remaining { return "Develop frame — \(left) left" }
-        return "Develop frame"
-    }
-
-    #if DEBUG
-        /// UI verification only: `-seedImport` loads the mock camera frame as if it had been picked.
-        private func seedIfRequested() async {
-            guard CommandLine.arguments.contains("-seedImport") else { return }
-            let camera = MockCameraService()
-            try? await camera.start()
-            if let data = try? await camera.capture() { await model.load(data) }
-        }
-    #endif
-}
-
-/// Compact emulsion tile (Import design); locked stocks stay selectable for preview.
-private struct EmulsionTile: View {
-    let profile: FilmProfile
-    let isSelected: Bool
-    let isLocked: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(verbatim: profile.processCode)
-                    .monoLabel(size: 10, color: Theme.bg)
-                    .padding(.horizontal, 4)
-                    .background(Theme.text, in: RoundedRectangle(cornerRadius: 2))
-                Spacer()
-                Text("ISO \(profile.iso)").monoLabel(size: 10)
-            }
-            Text(verbatim: profile.displayName).monoDisplay(size: 15).lineLimit(1).minimumScaleFactor(0.6)
-            Rectangle().fill(Theme.line).frame(height: Theme.lineWidth)
-            Text(verbatim: profile.tagline).monoLabel(size: 9).lineLimit(2, reservesSpace: true)
-            HStack {
-                Text(isSelected ? "Ready" : "Standby").monoLabel(size: 9, color: isSelected ? Theme.amber : Theme.text.opacity(0.7))
-                Spacer()
-                if isLocked {
-                    Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.muted)
-                        .accessibilityLabel("Locked")
-                } else {
-                    Image(systemName: isSelected ? "checkmark.circle" : "circle")
-                        .font(.system(size: 12))
-                        .foregroundStyle(isSelected ? Theme.amber : Theme.text.opacity(0.7))
-                }
-            }
-        }
-        .padding(12)
-        .frame(width: 176)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius)
-                .strokeBorder(isSelected ? Theme.amber : Theme.line, lineWidth: isSelected ? 2 : Theme.lineWidth)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct ChangePhotoBadge: View {
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "photo")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.amber)
-            Text("Change photo").monoLabel(size: 11, color: Theme.amber)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .monoBox()
     }
 }

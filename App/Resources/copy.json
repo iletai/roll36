@@ -1,0 +1,906 @@
+{
+ "ok": [
+  "Đã hiểu",
+  "Got it"
+ ],
+ "cancel": [
+  "Thôi",
+  "Cancel"
+ ],
+ "close": [
+  "Đóng",
+  "Close"
+ ],
+ "back": [
+  "Quay lại",
+  "Back"
+ ],
+ "wait": [
+  "Đợi chút",
+  "Please wait"
+ ],
+ "on": [
+  "Bật",
+  "On"
+ ],
+ "off": [
+  "Tắt",
+  "Off"
+ ],
+ "wrong": [
+  "Có lỗi rồi. Bạn thử lại nhé.",
+  "Something went wrong. Please try again."
+ ],
+ "wrong.title": [
+  "Chưa được rồi",
+  "That didn't work"
+ ],
+ "openSettings": [
+  "Mở Cài đặt",
+  "Open Settings"
+ ],
+ "tab.camera": [
+  "Máy ảnh",
+  "Camera"
+ ],
+ "tab.darkroom": [
+  "Buồng tối",
+  "Darkroom"
+ ],
+ "tab.library": [
+  "Tủ phim",
+  "Films"
+ ],
+ "hello.title": [
+  "Một cuộn phim.\n36 tấm. Không xem trước.",
+  "One roll of film.\n36 frames. No preview."
+ ],
+ "hello.text": [
+  "Chọn phim, chụp hết cuộn, rồi đợi một giờ để tráng. Ảnh hiện ra cả cuộn cùng lúc, như phim thật.",
+  "Pick a film, shoot the roll, then wait an hour while it develops. All your photos appear at once, just like real film."
+ ],
+ "hello.load": [
+  "Nạp phim",
+  "Load a film"
+ ],
+ "hello.shoot": [
+  "Chụp 36 tấm",
+  "Shoot 36"
+ ],
+ "hello.wait": [
+  "Chờ 1 giờ",
+  "Wait an hour"
+ ],
+ "hello.start": [
+  "Nạp cuộn đầu tiên",
+  "Load your first roll"
+ ],
+ "hello.note": [
+  "Portra 400 miễn phí, chụp bao nhiêu cuộn cũng được.",
+  "Portra 400 is free, for as many rolls as you like."
+ ],
+ "camera.shoot": [
+  "Chụp",
+  "Take photo"
+ ],
+ "camera.loaded": [
+  "Đang trong máy",
+  "In the camera"
+ ],
+ "camera.next": [
+  "Cuộn tiếp theo",
+  "Next roll"
+ ],
+ "camera.choose": [
+  "Chọn phim khác",
+  "Choose another film"
+ ],
+ "camera.filmLocked": [
+  "Phim đang nằm trong máy. Hết cuộn này mới đổi được.",
+  "This film is already loaded. You can change it after this roll."
+ ],
+ "camera.bias": [
+  "{0}, đưa về 0",
+  "{0}, back to 0"
+ ],
+ "camera.biasReset": [
+  "Đang bù sáng {0}. Bấm để đưa về 0",
+  "Exposure is at {0}. Tap to set it back to 0"
+ ],
+ "camera.left": [
+  "tấm còn lại",
+  "frames left"
+ ],
+ "camera.finish": [
+  "Tráng sớm",
+  "Finish early"
+ ],
+ "camera.newRoll": [
+  "Nạp cuộn mới",
+  "Load a new roll"
+ ],
+ "camera.other": [
+  "Chọn phim khác",
+  "Choose another film"
+ ],
+ "camera.off": [
+  "Chưa được dùng camera",
+  "Camera access is off"
+ ],
+ "camera.offText": [
+  "ROLL 36 cần camera để chụp. Bạn bật giúp trong Cài đặt nhé.",
+  "ROLL 36 needs the camera to take photos. You can turn it on in Settings."
+ ],
+ "camera.broken": [
+  "Không mở được camera. Bạn đóng các app khác đang dùng camera rồi thử lại nhé.",
+  "The camera did not open. Close other apps that use it and try again."
+ ],
+ "camera.sent": [
+  "Đã đưa vào buồng tối. Một giờ nữa có ảnh.",
+  "Your roll is in the darkroom. Photos in an hour."
+ ],
+ "flash": [
+  "Đèn flash",
+  "Flash"
+ ],
+ "flash.auto": [
+  "Tự động",
+  "Auto"
+ ],
+ "settings": [
+  "Cài đặt",
+  "Settings"
+ ],
+ "focus.label": [
+  "Lấy nét và độ sáng",
+  "Focus and exposure"
+ ],
+ "focus.hint": [
+  "Chạm để lấy nét. Kéo lên hoặc xuống để chỉnh sáng.",
+  "Tap to focus. Drag up or down to change exposure."
+ ],
+ "frame": [
+  "Tấm {0}",
+  "Frame {0}"
+ ],
+ "frame.of": [
+  "Tấm {0} trên {1}",
+  "Frame {0} of {1}"
+ ],
+ "frames": [
+  "{0} tấm",
+  "{0} frames"
+ ],
+ "frames.one": [
+  "{0} tấm",
+  "{0} frame"
+ ],
+ "frame.notSaved": [
+  "Tấm vừa rồi chưa lưu được. Bạn xem máy còn trống bộ nhớ không nhé.",
+  "The last frame was not saved. Please check that your iPhone has free space."
+ ],
+ "frame.unreadable": [
+  "Không mở được tấm này",
+  "This frame does not open"
+ ],
+ "frame.love": [
+  "Đánh dấu yêu thích",
+  "Add to favourites"
+ ],
+ "frame.unlove": [
+  "Bỏ yêu thích",
+  "Remove from favourites"
+ ],
+ "frame.save": [
+  "Lưu vào Ảnh",
+  "Save to Photos"
+ ],
+ "frame.share": [
+  "Gửi đi",
+  "Share"
+ ],
+ "frame.saved": [
+  "Đã lưu vào Ảnh",
+  "Saved to Photos"
+ ],
+ "frame.notKept": [
+  "Chưa lưu được tấm này vào Ảnh.",
+  "This frame was not saved to Photos."
+ ],
+ "finish.title": [
+  "Kết thúc cuộn này luôn?",
+  "Finish this roll now?"
+ ],
+ "finish.text": [
+  "Còn {0} tấm chưa chụp sẽ bỏ trống. Cuộn phim vẫn phải chờ một giờ để tráng.",
+  "The {0} frames left will stay empty. The roll still needs an hour to develop."
+ ],
+ "finish.yes": [
+  "Kết thúc cuộn",
+  "Finish roll"
+ ],
+ "roll.full": [
+  "Chụp hết cuộn rồi",
+  "Your roll is full"
+ ],
+ "roll.closed": [
+  "Cuộn đã đóng, {0} trên {1} tấm",
+  "Roll closed, {0} of {1} frames"
+ ],
+ "roll.develop": [
+  "Đem đi tráng",
+  "Develop this roll"
+ ],
+ "roll.waits": [
+  "Chờ cuộn trước tráng xong, còn {0}",
+  "Waiting for the roll in the tank, {0} left"
+ ],
+ "roll.parallel": [
+  "Tráng cùng lúc nhiều cuộn",
+  "Develop several at once"
+ ],
+ "roll.unreadable": [
+  "Không đọc được cuộn phim.",
+  "The roll could not be read."
+ ],
+ "roll.noDevelop": [
+  "Chưa bắt đầu tráng được. Bạn thử lại nhé.",
+  "Developing did not start. Please try again."
+ ],
+ "roll.notChanged": [
+  "Chưa lưu được thay đổi của cuộn phim.",
+  "The roll could not be changed."
+ ],
+ "rolls": [
+  "{0} cuộn",
+  "{0} rolls"
+ ],
+ "rolls.one": [
+  "{0} cuộn",
+  "{0} roll"
+ ],
+ "load.title": [
+  "Chọn phim để nạp",
+  "Choose a film"
+ ],
+ "load.note": [
+  "Phim ở trong máy tới khi hết cuộn",
+  "The film stays in until the roll is done"
+ ],
+ "compare.before": [
+  "Chưa phim",
+  "Without film"
+ ],
+ "compare.label": [
+  "So sánh trước và sau với {0}",
+  "Before and after with {0}"
+ ],
+ "film.load": [
+  "Nạp {0}",
+  "Load {0}"
+ ],
+ "film.buy": [
+  "Mua phim này {0}",
+  "Buy this film {0}"
+ ],
+ "film.buyAll": [
+  "Cả {0} loại {1}",
+  "All {0} films {1}"
+ ],
+ "film.owned": [
+  "Có sẵn",
+  "Yours"
+ ],
+ "film.notOwned": [
+  "Chưa mua",
+  "Not yours yet"
+ ],
+ "film.chosen": [
+  "Đang chọn",
+  "Chosen"
+ ],
+ "film.useNext": [
+  "Dùng cho cuộn tới",
+  "Use for the next roll"
+ ],
+ "film.isNext": [
+  "Đã chọn cho cuộn tới",
+  "Chosen for the next roll"
+ ],
+ "fact.speed": [
+  "Độ nhạy",
+  "Speed"
+ ],
+ "fact.grain": [
+  "Hạt",
+  "Grain"
+ ],
+ "fact.frames": [
+  "Số tấm",
+  "Frames"
+ ],
+ "grain.fine": [
+  "Mịn",
+  "Fine"
+ ],
+ "grain.soft": [
+  "Vừa",
+  "Medium"
+ ],
+ "grain.strong": [
+  "Rõ",
+  "Strong"
+ ],
+ "try.title": [
+  "Thử trên ảnh của bạn",
+  "Try it on your photo"
+ ],
+ "try.text": [
+  "Xem trước miễn phí, trước khi mua",
+  "Free to look, before you buy"
+ ],
+ "shelf.all": [
+  "Tất cả {0}",
+  "All {0}"
+ ],
+ "shelf.colour": [
+  "Màu",
+  "Colour"
+ ],
+ "shelf.mono": [
+  "Đen trắng",
+  "Black and white"
+ ],
+ "shelf.night": [
+  "Ban đêm",
+  "Night"
+ ],
+ "shelf.expired": [
+  "Phim cũ",
+  "Expired"
+ ],
+ "shelf.slide": [
+  "Dương bản",
+  "Slide"
+ ],
+ "buy.once": [
+  "Trả một lần, dùng mãi",
+  "Pay once, keep forever"
+ ],
+ "buy.pending": [
+  "Đang chờ duyệt. Duyệt xong phim sẽ tự mở.",
+  "Waiting for approval. The film opens as soon as it is approved."
+ ],
+ "buy.restored": [
+  "Đã khôi phục những gì bạn từng mua.",
+  "Your purchases are back."
+ ],
+ "buy.nothing": [
+  "Tài khoản Apple này chưa mua gì trong ROLL 36.",
+  "This Apple Account has not bought anything in ROLL 36."
+ ],
+ "buy.closed": [
+  "App Store đang không trả lời. Bạn thử lại sau nhé.",
+  "The App Store is not answering. Please try again later."
+ ],
+ "buy.unverified": [
+  "Apple chưa xác nhận được giao dịch này.",
+  "Apple could not confirm this purchase."
+ ],
+ "restore": [
+  "Khôi phục giao dịch",
+  "Restore purchases"
+ ],
+ "terms": [
+  "Điều khoản",
+  "Terms"
+ ],
+ "privacy": [
+  "Quyền riêng tư",
+  "Privacy"
+ ],
+ "pay.title": [
+  "Cả {0} loại phim, trả một lần",
+  "All {0} films, paid once"
+ ],
+ "pay.films": [
+  "Đổi phim cho từng cuộn, màu khác hẳn nhau",
+  "A different film for every roll, each with its own colours"
+ ],
+ "pay.clean": [
+  "Ảnh lưu ra không còn dòng chữ ROLL 36",
+  "Saved photos without the ROLL 36 mark"
+ ],
+ "pay.parallel": [
+  "Tráng nhiều cuộn cùng lúc",
+  "Develop several rolls at once"
+ ],
+ "pay.import": [
+  "Tráng ảnh có sẵn trong máy, không giới hạn",
+  "Develop photos you already have, without limit"
+ ],
+ "pay.all": [
+  "Cả bộ {0} loại",
+  "All {0} films"
+ ],
+ "pay.allText": [
+  "Mọi loại phim trong app",
+  "Every film in the app"
+ ],
+ "pay.one": [
+  "Chỉ {0}",
+  "Only {0}"
+ ],
+ "pay.oneText": [
+  "Một loại bạn đang xem",
+  "The one you were looking at"
+ ],
+ "pay.buyAll": [
+  "Mở cả bộ {0}",
+  "Unlock all {0}"
+ ],
+ "pay.buyOne": [
+  "Mua một loại {0}",
+  "Buy one film {0}"
+ ],
+ "pay.note": [
+  "Không phải gói tháng, không tự trừ tiền thêm.",
+  "Not a subscription. You are never charged again."
+ ],
+ "darkroom.done": [
+  "Đã tráng",
+  "Developed"
+ ],
+ "darkroom.empty": [
+  "Chưa có cuộn nào",
+  "No rolls yet"
+ ],
+ "darkroom.emptyText": [
+  "Chụp xong một cuộn, ảnh sẽ hiện ra ở đây.",
+  "Shoot a roll and your photos will appear here."
+ ],
+ "darkroom.developing": [
+  "{0} đang tráng",
+  "{0} is developing"
+ ],
+ "darkroom.readyAt": [
+  "xong lúc {0}",
+  "ready at {0}"
+ ],
+ "darkroom.bell": [
+  "Sẽ báo khi xong",
+  "We'll tell you"
+ ],
+ "darkroom.loaded": [
+  "Đang trong máy, đã chụp {0} trên {1}",
+  "In the camera, {0} of {1} shot"
+ ],
+ "frames.waiting": [
+  "{0} tấm đang chờ tráng",
+  "{0} frames waiting to be developed"
+ ],
+ "frames.waiting.one": [
+  "{0} tấm đang chờ tráng",
+  "{0} frame waiting to be developed"
+ ],
+ "stage.1": [
+  "Hiện hình",
+  "Develop"
+ ],
+ "stage.2": [
+  "Dừng",
+  "Stop"
+ ],
+ "stage.3": [
+  "Định hình",
+  "Fix"
+ ],
+ "stage.4": [
+  "Phơi khô",
+  "Dry"
+ ],
+ "sheet.notYet": [
+  "Cuộn này chưa tráng xong.",
+  "This roll is not developed yet."
+ ],
+ "sheet.saveAll": [
+  "Lưu cả cuộn",
+  "Save the roll"
+ ],
+ "sheet.saving": [
+  "Đang lưu {0} trên {1}",
+  "Saving {0} of {1}"
+ ],
+ "sheet.print": [
+  "Tờ contact",
+  "Contact print"
+ ],
+ "sheet.saved": [
+  "Đã lưu {0} tấm vào Ảnh",
+  "Saved {0} frames to Photos"
+ ],
+ "sheet.saved.one": [
+  "Đã lưu {0} tấm vào Ảnh",
+  "Saved {0} frame to Photos"
+ ],
+ "sheet.someFailed": [
+  "Mới lưu được {0} trên {1} tấm. Bạn xem máy còn trống bộ nhớ không nhé.",
+  "Only {0} of {1} frames were saved. Please check that your iPhone has free space."
+ ],
+ "sheet.delete": [
+  "Xoá cuộn này",
+  "Delete this roll"
+ ],
+ "sheet.deleteTitle": [
+  "Xoá cả cuộn này?",
+  "Delete this whole roll?"
+ ],
+ "sheet.deleteText": [
+  "{0} tấm sẽ mất hẳn khỏi app, không lấy lại được. Ảnh đã lưu vào Ảnh thì vẫn còn.",
+  "{0} frames will be gone from the app for good. Photos you saved to your library stay."
+ ],
+ "sheet.deleteText.one": [
+  "{0} tấm sẽ mất hẳn khỏi app, không lấy lại được. Ảnh đã lưu vào Ảnh thì vẫn còn.",
+  "{0} frame will be gone from the app for good. Photos you saved to your library stay."
+ ],
+ "photos.off": [
+  "Chưa được lưu vào Ảnh",
+  "Saving to Photos is off"
+ ],
+ "photos.offText": [
+  "Bạn cho phép ROLL 36 thêm ảnh trong Cài đặt nhé. App không xem ảnh khác của bạn.",
+  "Please allow ROLL 36 to add photos in Settings. The app does not look at your other photos."
+ ],
+ "import.title": [
+  "Tráng ảnh có sẵn",
+  "Develop a photo"
+ ],
+ "import.change": [
+  "Đổi ảnh khác",
+  "Choose another photo"
+ ],
+ "import.previewing": [
+  "Đang lên màu",
+  "Adding the colours"
+ ],
+ "import.pickTitle": [
+  "Ảnh cũ, màu phim",
+  "Your photo, on film"
+ ],
+ "import.pickText": [
+  "Chọn một ảnh trong máy rồi thử từng loại phim.",
+  "Pick a photo you already have and try each film on it."
+ ],
+ "import.pick": [
+  "Chọn ảnh",
+  "Choose a photo"
+ ],
+ "import.done": [
+  "Đã cất vào buồng tối, mục Ảnh nhập.",
+  "Kept in the darkroom, under Developed photos."
+ ],
+ "import.again": [
+  "Thử phim khác",
+  "Another film"
+ ],
+ "import.another": [
+  "Ảnh khác",
+  "Another photo"
+ ],
+ "import.buy": [
+  "Mua {0} để giữ ảnh này",
+  "Buy {0} to keep this"
+ ],
+ "import.develop": [
+  "Tráng và giữ lại",
+  "Develop and keep"
+ ],
+ "import.left": [
+  "Còn {0} ảnh miễn phí",
+  "{0} free photos left"
+ ],
+ "import.left.one": [
+  "Còn {0} ảnh miễn phí",
+  "{0} free photo left"
+ ],
+ "import.lookFree": [
+  "Xem trước thì không mất gì",
+  "Looking is free"
+ ],
+ "import.where": [
+  "Ảnh sẽ nằm trong buồng tối",
+  "You will find it in the darkroom"
+ ],
+ "import.unreadable": [
+  "Không mở được ảnh này.",
+  "That photo does not open."
+ ],
+ "import.failed": [
+  "Chưa tráng được. Bạn thử lại nhé.",
+  "Developing failed. Please try again."
+ ],
+ "import.roll": [
+  "Ảnh nhập",
+  "Developed photos"
+ ],
+ "settings.language": [
+  "Ngôn ngữ",
+  "Language"
+ ],
+ "settings.system": [
+  "Theo máy",
+  "System"
+ ],
+ "settings.theme": [
+  "Giao diện",
+  "Appearance"
+ ],
+ "theme.system": [
+  "Theo máy",
+  "System"
+ ],
+ "theme.light": [
+  "Sáng",
+  "Light"
+ ],
+ "theme.dark": [
+  "Tối",
+  "Dark"
+ ],
+ "settings.lens": [
+  "Ống kính khi mở máy",
+  "Lens at start"
+ ],
+ "settings.shape": [
+  "Khổ ảnh",
+  "Frame shape"
+ ],
+ "settings.shapeText": [
+  "Áp dụng từ tấm kế tiếp",
+  "From the next frame on"
+ ],
+ "settings.haptics": [
+  "Rung khi bấm",
+  "Vibration"
+ ],
+ "settings.grid": [
+  "Lưới bố cục",
+  "Framing grid"
+ ],
+ "settings.reminder": [
+  "Báo khi tráng xong",
+  "Tell me when a roll is ready"
+ ],
+ "settings.version": [
+  "ROLL 36 bản {0}",
+  "ROLL 36 version {0}"
+ ],
+ "owned.all": [
+  "Đã có cả {0} loại phim",
+  "You have all {0} films"
+ ],
+ "owned.some": [
+  "Đang có {0} loại phim",
+  "You have {0} films"
+ ],
+ "owned.some.one": [
+  "Đang có {0} loại phim",
+  "You have {0} film"
+ ],
+ "delete.title": [
+  "Xoá hết phim và ảnh",
+  "Delete all rolls and photos"
+ ],
+ "delete.ask": [
+  "Xoá hết phim và ảnh?",
+  "Delete all rolls and photos?"
+ ],
+ "delete.text": [
+  "Mọi cuộn phim trong app sẽ mất hẳn. Phim đã mua và ảnh đã lưu vào Ảnh thì vẫn còn.",
+  "Every roll in the app will be gone for good. Films you bought and photos you saved to your library stay."
+ ],
+ "delete.yes": [
+  "Xoá hết",
+  "Delete everything"
+ ],
+ "delete.done": [
+  "Đã xoá hết phim và ảnh.",
+  "All rolls and photos were deleted."
+ ],
+ "guide.title": [
+  "Cách dùng ROLL 36",
+  "How ROLL 36 works"
+ ],
+ "guide.1": [
+  "Nạp một cuộn phim",
+  "Load a film"
+ ],
+ "guide.1.text": [
+  "Mỗi loại phim cho một màu riêng. Đã nạp thì phải chụp hết cuộn mới đổi được.",
+  "Every film has its own colours. Once it is loaded, it stays until the roll is done."
+ ],
+ "guide.2": [
+  "Chụp, không xem lại",
+  "Shoot without looking back"
+ ],
+ "guide.2.text": [
+  "Chạm để lấy nét, kéo lên xuống để chỉnh sáng. Muốn dừng trước 36 tấm thì bấm Tráng sớm.",
+  "Tap to focus and drag up or down for exposure. Tap Finish early to stop before frame 36."
+ ],
+ "guide.3": [
+  "Chờ một giờ",
+  "Wait an hour"
+ ],
+ "guide.3.text": [
+  "Phim tráng đúng một giờ, không tua nhanh được. Bạn cứ đóng app, xong máy sẽ báo.",
+  "Developing takes one hour and cannot be skipped. Close the app if you like, and your iPhone tells you when it is done."
+ ],
+ "guide.4": [
+  "Xem cả cuộn",
+  "See the whole roll"
+ ],
+ "guide.4.text": [
+  "Lưu từng tấm hoặc cả cuộn vào Ảnh. Xoá app là mất phim trong app, nên tấm nào quý thì lưu ra.",
+  "Save single frames or the whole roll to Photos. Deleting the app deletes its rolls, so save the ones you love."
+ ],
+ "guide.5": [
+  "Tráng ảnh có sẵn",
+  "Develop photos you have"
+ ],
+ "guide.5.text": [
+  "Chọn ảnh cũ trong máy rồi thử mọi loại phim lên đó.",
+  "Pick an older photo and try every film on it."
+ ],
+ "update.must": [
+  "Cần cập nhật để chụp tiếp",
+  "Update to keep shooting"
+ ],
+ "update.mustText": [
+  "Bản đang dùng đã cũ. Cuộn phim và ảnh trong app vẫn còn nguyên sau khi cập nhật.",
+  "This version is too old. Your rolls and photos stay exactly as they are after the update."
+ ],
+ "update.soft": [
+  "Có bản mới {0}",
+  "Version {0} is here"
+ ],
+ "update.softText": [
+  "Cập nhật xong phim và ảnh vẫn còn nguyên.",
+  "Your rolls and photos stay as they are."
+ ],
+ "update.go": [
+  "Mở App Store",
+  "Open the App Store"
+ ],
+ "update.later": [
+  "Để sau",
+  "Later"
+ ],
+ "storage.title": [
+  "Chưa mở được tủ ảnh",
+  "Your rolls did not open"
+ ],
+ "storage.text": [
+  "Ảnh của bạn vẫn nằm trong máy. Bạn đóng hẳn app rồi mở lại. Nếu vẫn vậy, khởi động lại iPhone và đừng xoá app.",
+  "Your photos are still on this iPhone. Close the app completely and open it again. If that does not help, restart your iPhone, and please do not delete the app."
+ ],
+ "reminder.title": [
+  "Phim tráng xong rồi",
+  "Your roll is ready"
+ ],
+ "reminder.text": [
+  "{0} đã tráng xong. Vào xem cả cuộn thôi.",
+  "{0} has finished developing. Come and see your photos."
+ ],
+ "film.portra400": [
+  "Màu ấm và êm, da người đẹp tự nhiên. Chụp gì cũng hợp.",
+  "Warm and gentle, with natural skin. Good for almost everything."
+ ],
+ "film.portra400.short": [
+  "Da người, nắng dịu",
+  "Skin and soft sun"
+ ],
+ "film.ektar100": [
+  "Màu no và sắc nét, đỏ rất đậm. Hợp nắng to, hoa và xe.",
+  "Rich and crisp, with deep reds. For strong sun, flowers and cars."
+ ],
+ "film.ektar100.short": [
+  "Đỏ rực, hạt mịn",
+  "Vivid, fine grain"
+ ],
+ "film.fuji400h": [
+  "Sáng nhẹ, hơi ngả xanh mát. Hợp bóng râm, cưới hỏi, cây lá.",
+  "Light and a little cool. For open shade, weddings and leaves."
+ ],
+ "film.fuji400h.short": [
+  "Mát, xanh nhẹ",
+  "Cool and airy"
+ ],
+ "film.gold200": [
+  "Vàng ấm như ảnh gia đình ngày xưa. Hợp nắng chiều.",
+  "Golden and warm, like old family photos. For late afternoon sun."
+ ],
+ "film.gold200.short": [
+  "Nắng chiều vàng",
+  "Late golden sun"
+ ],
+ "film.ultramax400": [
+  "Màu mạnh và vui, hạt thấy rõ. Hợp đi chơi, chụp phố.",
+  "Strong, cheerful colour with visible grain. For streets and days out."
+ ],
+ "film.ultramax400.short": [
+  "Đường phố hằng ngày",
+  "Everyday streets"
+ ],
+ "film.trix400": [
+  "Đen sâu, trắng chói, hạt to. Hợp phố xá và chân dung mạnh.",
+  "Deep blacks, bright whites, bold grain. For streets and strong faces."
+ ],
+ "film.trix400.short": [
+  "Đen trắng gắt",
+  "Hard black and white"
+ ],
+ "film.hp5": [
+  "Nhiều sắc xám, không gắt. Hợp trong nhà và trời nhiều mây.",
+  "Many soft greys. For indoors and cloudy days."
+ ],
+ "film.hp5.short": [
+  "Đen trắng êm",
+  "Soft black and white"
+ ],
+ "film.acros100": [
+  "Đen trắng rất mịn, rõ từng chi tiết. Hợp kiến trúc và tĩnh vật.",
+  "Very fine black and white with clear detail. For buildings and still life."
+ ],
+ "film.acros100.short": [
+  "Đen sâu, hạt mịn",
+  "Deep and fine"
+ ],
+ "film.cinestill800t": [
+  "Phim ban đêm. Đèn có quầng đỏ, trời ngả xanh.",
+  "A film for the night. Lights glow red and the sky turns blue."
+ ],
+ "film.cinestill800t.short": [
+  "Đêm, đèn quầng đỏ",
+  "Night, red halos"
+ ],
+ "film.portra800": [
+  "Ấm và hơi tím, chịu được thiếu sáng. Hợp quán cà phê, chiều muộn.",
+  "Warm with a hint of plum, and fine in low light. For cafés and dusk."
+ ],
+ "film.portra800.short": [
+  "Sau hoàng hôn",
+  "After sunset"
+ ],
+ "film.expiredGold": [
+  "Cuộn phim để quên nhiều năm, bạc màu và ngả vàng. Chỉ có 24 tấm.",
+  "A roll forgotten for years, faded and yellow. Only 24 frames."
+ ],
+ "film.expiredGold.short": [
+  "Phim cũ ngả vàng",
+  "Old, turned yellow"
+ ],
+ "film.expiredFuji": [
+  "Phim hết hạn, mờ và ngả xanh lá. Chỉ có 24 tấm.",
+  "Past its date, hazy and green. Only 24 frames."
+ ],
+ "film.expiredFuji.short": [
+  "Phim cũ ngả xanh",
+  "Old, turned green"
+ ],
+ "film.velvia50": [
+  "Xanh lá đậm, bóng sâu. Hợp núi, biển và nắng to.",
+  "Deep greens and dark shadows. For mountains, sea and strong sun."
+ ],
+ "film.velvia50.short": [
+  "Phong cảnh rực",
+  "Vivid landscapes"
+ ],
+ "film.provia100": [
+  "Trong và sạch, gần với mắt nhìn nhất. Hợp biển trời.",
+  "Clean and clear, closest to what you saw. For sea and sky."
+ ],
+ "film.provia100.short": [
+  "Màu thật, trong",
+  "Clear, true colour"
+ ]
+}

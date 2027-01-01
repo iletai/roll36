@@ -1,131 +1,85 @@
 import os
 import SwiftUI
 
-/// Darkroom tab (PLAN §13.2, design/02-darkroom.png). A `TimelineView` ticks once a second while the screen is visible
-/// and re-reads the rolls, which also lets the repository stamp `developedAt` lazily (PLAN §10.2). No `Timer`.
-/// There is no way to skip or speed up developing: it is a product decision (PLAN §10.4).
+/// Darkroom tab (PLAN §13.2). A `TimelineView` ticks once a second while the screen is visible and re-reads the rolls, which also
+/// lets the repository stamp `developedAt` lazily (PLAN §10.2). No `Timer`, and no way to skip developing (PLAN §10.4).
 struct DarkroomView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var openedRoll: Roll?
-    @State private var showImport = false
     @State private var showPaywall = false
-    var isTabActive: Bool = true
+    @State private var showImport = false
+    var isTabActive = true
 
     var body: some View {
         NavigationStack {
             Group {
                 if isTabActive {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        content(now: context.date)
-                    }
+                    TimelineView(.periodic(from: .now, by: 1)) { content(now: $0.date) }
                 } else {
                     content(now: .now)
                 }
             }
-            .background(Theme.bg)
+            .background(Theme.ground)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $openedRoll) { ContactSheetView(roll: $0) }
         }
+        .fullScreenCover(isPresented: $showPaywall) { PaywallView() }
         .fullScreenCover(isPresented: $showImport) { ImportView() }
-        .sheet(isPresented: $showPaywall) { PaywallView() }
         .onChange(of: env.repository.wipes) { openedRoll = nil }
     }
 
     private func content(now: Date) -> some View {
         let rolls = (try? env.repository.rolls(now: now)) ?? []
         let imports = importRollWithFrames()
-        let developingCount = rolls.count { if case .developing = $0.state(now: now) { true } else { false } }
-        let recent = DevelopingTicker.recentFrames(from: rolls, now: now)
+        let developing = rolls.filter { if case .developing = $0.state(now: now) { true } else { false } }
+        let waiting = rolls.filter { $0.state(now: now) == .exposed }
+        let shooting = rolls.filter { if case .active = $0.state(now: now) { true } else { false } }
+        let done = rolls.filter { $0.state(now: now) == .developed } + [imports].compactMap(\.self)
         let action = DevelopingTicker.developAction(
-            otherRollDeveloping: developingCount > 0,
-            canDevelopInParallel: env.entitlements.canDevelopInParallel
+            otherRollDeveloping: !developing.isEmpty, canDevelopInParallel: env.entitlements.canDevelopInParallel
         )
         return ScrollView {
-            VStack(alignment: .leading, spacing: Theme.spacingM) {
-                header(developingCount: developingCount)
-                if rolls.isEmpty, imports == nil {
-                    emptyState
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text(say("tab.darkroom")).letters(.huge).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    RoundButton(icon: "img", label: say("import.title")) { showImport = true }.accessibilityIdentifier("darkroom.import")
                 }
-                ForEach(Array(rolls.enumerated()), id: \.element.id) { index, roll in
-                    RollCard(
-                        roll: roll, index: index, now: now, developAction: action,
-                        onDevelop: { develop(roll) }, onOpen: { openedRoll = roll }
-                    )
+                ForEach(developing) { DevelopingCard(roll: $0, now: now) }
+                ForEach(waiting) { roll in
+                    WaitingCard(roll: roll, action: action, readyAt: developing.compactMap { $0.readyAt() }.min(), now: now) { develop(roll) }
                 }
-                if let imports {
-                    RollCard(
-                        roll: imports, index: rolls.count, now: now, developAction: action,
-                        onDevelop: {}, onOpen: { openedRoll = imports }
-                    )
+                ForEach(shooting) { roll in
+                    LoadedRow(roll: roll) { env.selectedTab = .camera }
                 }
-                if !recent.isEmpty { recentStrip(recent) }
-            }
-            .padding(.horizontal, Theme.spacingM)
-            .padding(.bottom, Theme.spacingL)
-        }
-    }
-
-    private func header(developingCount: Int) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Darkroom").monoDisplay(size: 30)
-                if developingCount == 1 {
-                    Text("1 roll in progress").monoLabel(size: 13)
+                if done.isEmpty {
+                    if rolls.isEmpty { emptyState }
                 } else {
-                    Text("\(developingCount) rolls in progress").monoLabel(size: 13)
-                }
-            }
-            Spacer()
-            Button { showImport = true } label: {
-                Image(systemName: "flask")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.amber)
-                    .frame(width: 48, height: 48)
-                    .monoBox(fill: Theme.card)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Import photos"))
-        }
-        .padding(.top, Theme.spacingM)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 8) {
-            Text("No rolls yet").monoLabel(size: 14, color: Theme.text)
-            Text("Shoot a roll, then develop it here.").bodyText(color: Theme.muted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
-    }
-
-    private func recentStrip(_ shots: [Shot]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Recently developed").monoLabel(size: 12, color: Theme.text)
-                Text("[\(shots.count) frames]").monoLabel(size: 11, color: Theme.amber)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(shots) { shot in
-                        Button { openedRoll = shot.roll } label: {
-                            VStack(spacing: 6) {
-                                FrameThumbnail(shot: shot, imageStore: env.imageStore)
-                                    .frame(width: 150, height: 200)
-                                HStack {
-                                    Text("#\(shot.index + 1)").monoLabel(size: 11, color: Theme.text)
-                                    Spacer()
-                                    Text(verbatim: FilmCatalog.profile(id: shot.roll?.stockID ?? "")?.displayName ?? "")
-                                        .monoLabel(size: 10).lineLimit(1)
-                                }
-                            }
-                            .frame(width: 150)
-                        }
-                        .buttonStyle(.plain)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(say("darkroom.done")).letters(.heading, size: 20)
+                        Spacer()
+                        Text(count("rolls", done.count)).letters(.small, Theme.soft)
+                    }
+                    .padding(.top, 4)
+                    ForEach(done) { roll in
+                        RollCard(roll: roll, now: now) { openedRoll = roll }
                     }
                 }
             }
+            .padding(.horizontal, Theme.pad).padding(.top, 8).padding(.bottom, 24)
         }
-        .padding(.top, Theme.spacingS)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Canister(film: env.selectedStockID, kind: .stand, width: 240)
+            Text(say("darkroom.empty")).letters(.heading)
+            Text(say("darkroom.emptyText")).letters(.body, Theme.soft)
+            BigButton(title: say("film.load", env.selectedStock.displayName), icon: "cam") { env.selectedTab = .camera }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 40)
     }
 
     // MARK: - Actions
@@ -143,8 +97,16 @@ struct DarkroomView: View {
             showPaywall = true
         } catch {
             Log.app.error("startDeveloping failed: \(error)")
+            env.ask = Ask(title: say("wrong.title"), text: say("roll.noDevelop"))
         }
     }
+}
+
+extension Roll {
+    /// Name on its card.
+    var title: String { isImportRoll ? say("import.roll") : FilmCatalog.profile(id: stockID)?.displayName ?? stockID }
+
+    var day: String { createdAt.formatted(.dateTime.weekday(.wide).day().month(.defaultDigits).locale(Look.shared.locale)) }
 }
 
 #Preview {

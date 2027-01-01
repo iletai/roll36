@@ -2,17 +2,18 @@ import SwiftUI
 
 /// Camera tab (PLAN §13.1). The view model needs the environment, so it is built on first appearance.
 /// `isTabActive` is false when another tab is selected; the camera pauses while hidden and resumes on return.
+/// Always dark, also by day: the picture is what has to stand out.
 struct ViewfinderView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var model: ViewfinderViewModel?
-    var isTabActive: Bool = true
+    var isTabActive = true
 
     var body: some View {
         Group {
             if let model {
                 ViewfinderContent(model: model, isTabActive: isTabActive)
             } else {
-                Theme.bg
+                Theme.ground
             }
         }
         .task { if model == nil { model = ViewfinderViewModel(env: env) } }
@@ -25,23 +26,26 @@ private struct ViewfinderContent: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
-    @State private var confirmFinish = false
     @State private var flashVisible = false
     @AppStorage("camera_show_grid") private var showGrid = false
+    @AppStorage(CameraFrameAspect.key) private var aspect = CameraFrameAspect.ratio4_3.rawValue
     var isTabActive: Bool
 
     /// Camera runs only while the tab is active AND the app is in the foreground; cancellation stops it.
     private var cameraShouldRun: Bool { isTabActive && scenePhase == .active }
+    /// Width by height of an upright frame: what the finder shows is what the film gets.
+    private var shape: CGFloat { 1 / (CameraFrameAspect(rawValue: aspect) ?? .ratio4_3).ratio }
 
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            exposureLine
+            Spacer(minLength: 8)
             preview
-            stockRow
+            Spacer(minLength: 8)
+            if model.hasActiveRoll { FrameTape(taken: model.exposedCount, capacity: model.capacity).padding(.horizontal, Theme.pad) }
             controls
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .background(Theme.ground.ignoresSafeArea())
         .task(id: cameraShouldRun) {
             guard cameraShouldRun else { return }
             await model.run()
@@ -52,91 +56,66 @@ private struct ViewfinderContent: View {
             try? await Task.sleep(for: .milliseconds(120))
             flashVisible = false
         }
-        .task(id: model.notice) {
-            guard model.notice != nil else { return }
-            try? await Task.sleep(for: .seconds(3))
-            withAnimation(.easeInOut(duration: 0.25)) {
-                model.dismissNotice()
-            }
-        }
+        .notice($model.notice)
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $model.showStockPicker) { StockPickerView(model: model, selectedID: env.selectedStockID) }
-        .sheet(item: $model.paywall) { request in
+        .fullScreenCover(isPresented: $model.showStockPicker) { LoadFilmView(model: model) }
+        .fullScreenCover(item: $model.paywall) { request in
             PaywallView(highlightStockID: request.stockID)
                 .onDisappear { model.paywallClosed(stockID: request.stockID) }
         }
         .onChange(of: env.repository.wipes) { model.refresh() }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK") {}
-        } message: {
-            Text(model.errorMessage)
+        .onChange(of: isTabActive) { if isTabActive { model.refresh() } }
+        .onChange(of: model.state) {
+            guard model.state == .captureError else { return }
+            env.ask = Ask(title: say("wrong.title"), text: model.errorMessage)
+            model.dismissError()
         }
-        .confirmationDialog("Finish this roll early?", isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button("Finish roll") { model.finishEarly() }
-        }
-    }
-
-    private var errorBinding: Binding<Bool> {
-        Binding(get: { model.state == .captureError }, set: { if !$0 { model.dismissError() } })
     }
 
     // MARK: - Top
 
     private var topBar: some View {
-        HStack {
-            Button { Task { await model.cycleFlash() } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.fill").foregroundStyle(Theme.amber)
-                    flashTitle.monoLabel(size: 12, color: Theme.text)
+        HStack(spacing: 10) {
+            Button {
+                if model.canChangeStock { model.showStockPicker = true } else { model.explainLockedStock() }
+            } label: {
+                HStack(spacing: 10) {
+                    Canister(film: model.stock.id, width: 32)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(model.stock.displayName).letters(.strong).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(say(model.hasActiveRoll ? "camera.loaded" : "camera.next")).letters(.small, Theme.soft).lineLimit(1)
+                    }
                 }
-                .padding(.horizontal, 10)
-                .frame(height: 40)
-                .monoBox()
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(Text("Flash"))
-            .accessibilityValue(flashTitle)
-
-            RollCounter(taken: model.exposedCount, capacity: model.capacity)
-                .fixedSize()
-
-            Button { showSettings = true } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .foregroundStyle(Theme.amber)
-                    .frame(width: 40, height: 40)
-                    .monoBox()
+            .buttonStyle(Press())
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(say(model.canChangeStock ? "camera.choose" : "camera.filmLocked")))
+            .accessibilityIdentifier("camera.film")
+            Spacer(minLength: 4)
+            Button { Task { await model.cycleFlash() } } label: {
+                HStack(spacing: 4) {
+                    Glyph(model.flashMode == .off ? "flashoff" : "flash", 22)
+                    if model.flashMode == .auto { Text(say("flash.auto")).letters(.smallStrong, size: 13) }
+                }
+                .foregroundStyle(model.flashMode == .on ? Theme.onAccent : Theme.ink)
+                .padding(.horizontal, 11)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(model.flashMode == .on ? Theme.accent : Theme.card, in: Capsule())
+                .overlay { if model.flashMode != .on { Capsule().strokeBorder(Theme.line) } }
             }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityLabel(Text("Settings"))
+            .buttonStyle(Press())
+            .accessibilityLabel(Text(say("flash")))
+            .accessibilityValue(Text(say(model.flashMode == .auto ? "flash.auto" : model.flashMode == .on ? "on" : "off")))
+            RoundButton(icon: "gear", label: say("settings")) { showSettings = true }
+                .accessibilityIdentifier("camera.settings")
         }
-        .padding(.horizontal, Theme.spacingM)
-        .padding(.vertical, Theme.spacingS)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, Theme.pad)
+        .padding(.top, 6)
     }
 
-    private var flashTitle: Text {
-        switch model.flashMode {
-        case .auto: Text("Auto")
-        case .on: Text("On")
-        case .off: Text("Off")
-        }
-    }
-
-    private var exposureLine: some View {
-        HStack {
-            Text(verbatim: model.exposure?.displayText ?? " ")
-                .monoLabel(size: 12, color: Theme.amber)
-            Spacer()
-        }
-        .padding(.horizontal, Theme.spacingM)
-        .padding(.vertical, 10)
-        .background(Theme.surface)
-        .overlay(alignment: .top) { Theme.line.frame(height: Theme.lineWidth) }
-        .overlay(alignment: .bottom) { Theme.line.frame(height: Theme.lineWidth) }
-    }
-
-    // MARK: - Preview
+    // MARK: - Finder
 
     private var preview: some View {
         ZStack {
@@ -144,245 +123,190 @@ private struct ViewfinderContent: View {
                 permissionNotice
             } else {
                 CameraPreviewView(service: env.camera)
-                // Approximate look of the loaded stock; the real grade is applied when the frame is developed.
-                Color(hex: model.stock.swatchHex).opacity(0.3).blendMode(.softLight).allowsHitTesting(false)
+                // A hint of the loaded film; the real colours appear when the roll is developed.
+                Color(hex: model.stock.swatchHex).opacity(0.22).blendMode(.softLight).allowsHitTesting(false)
                 if showGrid { GridOverlay() }
-                HorizonLevel()
                 if model.hasActiveRoll {
+                    HorizonLevel()
                     FocusOverlay(
                         bias: model.exposureBias,
                         onFocus: { point in Task { await env.camera.focus(atNormalizedPoint: point) } },
                         onExposureBias: { ev in Task { await model.setExposureBias(ev) } }
                     )
                 }
-                FramingBrackets()
-                    .stroke(Theme.amber, lineWidth: 1.5)
-                    .padding(16)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
                 stateOverlay
                 if flashVisible { Color.black }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.surface)
-        .clipped()
-        .overlay(alignment: .top) {
-            if let notice = model.notice {
-                noticeBanner(notice)
-                    .padding(.top, Theme.spacingM)
-            }
-        }
+        .aspectRatio(shape, contentMode: .fit)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topLeading) { if model.hasActiveRoll, model.exposureBias != 0 { biasPill } }
+        .overlay(alignment: .bottom) { if model.hasActiveRoll { lenses } }
+        .padding(.horizontal, 12)
     }
 
-    private func noticeBanner(_ text: LocalizedStringKey) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "flask.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.amber)
-            Text(text)
-                .monoLabel(size: 12, color: Theme.text)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Theme.surface.opacity(0.95))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius)
-                .strokeBorder(Theme.amber.opacity(0.6), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
-        .onTapGesture {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                model.dismissNotice()
+    /// Says that the whole roll is being shot lighter or darker, and takes it back with one tap.
+    private var biasPill: some View {
+        Button { Task { await model.setExposureBias(0) } } label: {
+            HStack(spacing: 6) {
+                Glyph("undo", 17)
+                Text(say("camera.bias", FocusOverlay.format(model.exposureBias))).letters(.smallStrong)
             }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 13).frame(minHeight: 40)
+            .background(Theme.veil, in: Capsule())
         }
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .buttonStyle(Press())
+        .padding(12)
+        .accessibilityLabel(Text(say("camera.biasReset", FocusOverlay.format(model.exposureBias))))
+        .accessibilityIdentifier("camera.bias")
     }
 
-    @ViewBuilder
-    private var stateOverlay: some View {
+    private var lenses: some View {
+        HStack(spacing: 0) {
+            ForEach(ViewfinderViewModel.Lens.allCases, id: \.self) { lens in
+                let isOn = model.lens == lens
+                Button { Task { await model.select(lens) } } label: {
+                    Text(lens.title).letters(.smallStrong, size: 15, isOn ? Color(hex: 0x2A1503) : Color(hex: 0xF8F0E6))
+                        .frame(width: 46, height: 40)
+                        .background(isOn ? Color(hex: 0xFFD27A) : .clear, in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: "\(lens.title) mm"))
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal, 4)
+        .background(Theme.veil, in: Capsule())
+        .padding(.bottom, 12)
+    }
+
+    @ViewBuilder private var stateOverlay: some View {
         switch model.state {
         case .loading:
-            ProgressView().tint(Theme.amber)
+            Spinner(color: .white, size: 32)
         case .rollFull:
             dimmed {
-                if model.taken < model.capacity {
-                    Text("Roll closed (\(model.taken)/\(model.capacity))").monoDisplay(size: 24)
-                } else {
-                    Text("Roll is full").monoDisplay(size: 24)
-                }
+                Canister(film: model.closedFilm.id, kind: .stand, width: 190)
+                Text(say(model.taken < model.capacity ? "roll.closed" : "roll.full", model.taken, model.capacity)).letters(.heading)
+                    .multilineTextAlignment(.center)
                 developControl
-                if model.canLoadWhileClosed {
-                    PrimaryButton(title: "Load \(model.stock.displayName)", systemImage: "film", style: .secondary) {
-                        model.loadSelectedStock()
-                    }
-                }
+                BigButton(title: say("camera.newRoll"), icon: "roll", kind: .second) { model.showStockPicker = true }
+                    .accessibilityIdentifier("camera.newRoll")
             }
         case .noActiveRoll:
             dimmed {
-                PrimaryButton(title: "Load \(model.stock.displayName)", systemImage: "film") { model.loadSelectedStock() }
+                Canister(film: model.stock.id, kind: .stand, width: 230)
+                BigButton(title: say("film.load", model.stock.displayName)) { model.loadSelectedStock() }
+                    .accessibilityIdentifier("camera.load")
+                BigButton(title: say("camera.other"), icon: "roll", kind: .second) { model.showStockPicker = true }
             }
         default:
             EmptyView()
         }
     }
 
-    /// "Develop now", or the countdown of the roll in the tank when the free tier cannot develop in parallel.
+    /// "Develop", or the countdown of the roll in the tank when the free tier cannot develop in parallel.
     private var developControl: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             if let readyAt = model.waitingUntil, readyAt > context.date {
-                VStack(spacing: 6) {
-                    Text("Waiting for previous roll").monoLabel(size: 12, color: Theme.amber)
-                    Text("Remaining \(DevelopingTicker.remainingText(until: readyAt, now: context.date))")
-                        .monoLabel(size: 12, color: Theme.text)
-                }
+                Text(say("roll.waits", DevelopingTicker.remainingText(until: readyAt, now: context.date)))
+                    .letters(.body, Theme.soft).multilineTextAlignment(.center)
             } else {
-                PrimaryButton(title: "Develop now", systemImage: "flask") { model.developNow() }
+                BigButton(title: say("roll.develop"), icon: "tank") { model.developNow() }.accessibilityIdentifier("camera.develop")
             }
         }
     }
 
     private func dimmed(@ViewBuilder _ content: () -> some View) -> some View {
         ZStack {
-            Color.black.opacity(0.65)
-            VStack(spacing: Theme.spacingM, content: content)
-                .padding(.horizontal, Theme.spacingL)
+            Theme.ground.opacity(0.88)
+            VStack(spacing: 14, content: content).padding(.horizontal, 24)
         }
     }
 
     private var permissionNotice: some View {
-        VStack(spacing: Theme.spacingM) {
-            Text("Camera access is off").monoDisplay(size: 20)
-            Text("ROLL 36 needs the camera to expose frames. Turn it on in Settings.")
-                .bodyText(color: Theme.muted)
-                .multilineTextAlignment(.center)
-            PrimaryButton(title: "Open Settings") { model.openSettings() }
+        VStack(spacing: 14) {
+            Glyph("cam", 44).foregroundStyle(Theme.accent)
+            Text(say("camera.off")).letters(.heading)
+            Text(say("camera.offText")).letters(.body, Theme.soft).multilineTextAlignment(.center)
+            BigButton(title: say("openSettings")) { model.openSettings() }
         }
-        .padding(Theme.spacingL)
+        .padding(24)
     }
 
     // MARK: - Bottom
 
-    private var stockRow: some View {
-        HStack {
-            Button {
-                if model.canChangeStock { model.showStockPicker = true } else { model.explainLockedStock() }
-            } label: { stockChip }
-                .buttonStyle(.plain)
-                .accessibilityHint(model.canChangeStock ? Text("Choose film stock") : Text("Film loaded"))
-            Spacer(minLength: Theme.spacingS)
-            lensChips
-        }
-        .padding(.horizontal, Theme.spacingM)
-        .padding(.vertical, Theme.spacingS)
-        .background(Theme.surface)
-        .overlay(alignment: .top) { Theme.line.frame(height: Theme.lineWidth) }
-    }
-
-    private var stockChip: some View {
-        let stock = model.stock
-        return HStack(spacing: 10) {
-            Text(verbatim: "\(stock.iso)")
-                .monoLabel(size: 12, color: Theme.bg)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(Theme.amber, in: RoundedRectangle(cornerRadius: Theme.boxRadius))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: stock.displayName).monoLabel(size: 12, color: Theme.text)
-                Text(verbatim: "\(stock.frames) EXP · \(stock.processCode)").monoLabel(size: 9)
-            }
-            if !model.canChangeStock {
-                Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.muted)
-            }
-        }
-        .padding(8)
-        .monoBox()
-        .accessibilityElement(children: .combine)
-    }
-
-    private var lensChips: some View {
-        HStack(spacing: 0) {
-            ForEach(ViewfinderViewModel.Lens.allCases, id: \.self) { lens in
-                let selected = model.lens == lens
-                Button { Task { await model.select(lens) } } label: {
-                    Text(lens.title)
-                        .monoLabel(size: 11, color: selected ? Theme.bg : Theme.text)
-                        .padding(.horizontal, 8)
-                        .frame(height: 36)
-                        .background(selected ? Theme.amber : .clear)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .monoBox()
-    }
-
     private var controls: some View {
         HStack {
-            frameBadge.frame(maxWidth: .infinity, alignment: .leading)
-            ShutterButton(isEnabled: model.canShoot) { Task { await model.shutter() } }
-            // The clear spacer keeps the slot (and so the shutter position) when there is no button.
+            VStack(alignment: .leading, spacing: 0) {
+                if model.hasActiveRoll {
+                    Text(verbatim: "\(model.capacity - model.exposedCount)").letters(.huge).monospacedDigit().contentTransition(.numericText())
+                    Text(say("camera.left")).letters(.small, Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(say("frame.of", model.exposedCount, model.capacity)))
+            .accessibilityHidden(!model.hasActiveRoll)
+            ShutterButton(isReady: model.canShoot) { Task { await model.shutter() } }
             ZStack(alignment: .trailing) {
                 Color.clear.frame(height: 1)
-                finishButton
+                if model.canFinishEarly {
+                    Button(action: askFinish) {
+                        VStack(spacing: 3) {
+                            Glyph("tank").foregroundStyle(Theme.ink).frame(width: 44, height: 44)
+                                .background(Theme.card, in: Circle()).overlay(Circle().strokeBorder(Theme.line))
+                            Text(say("camera.finish")).letters(.small, Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Press())
+                    .accessibilityLabel(Text(say("camera.finish")))
+                    .accessibilityIdentifier("camera.finish")
+                }
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, Theme.spacingM)
-        .padding(.vertical, Theme.spacingM)
-        .background(Theme.bg)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, Theme.pad)
+        .padding(.vertical, 12)
     }
 
-    /// Frame number only: a captured frame is never shown before it is developed (PLAN §9.4).
-    private var frameBadge: some View {
-        VStack(spacing: 6) {
-            Text(verbatim: "#\(model.exposedCount)")
-                .monoLabel(size: 14, color: Theme.text)
-                .frame(width: 56, height: 56)
-                .monoBox()
-            Text("Roll").monoLabel(size: 10)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Frame \(model.exposedCount)"))
-    }
-
-    @ViewBuilder
-    private var finishButton: some View {
-        if model.canFinishEarly {
-            Button { confirmFinish = true } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "film")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Theme.amber)
-                    Text("Finish early")
-                        .monoLabel(size: 10, color: Theme.text)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 56)
-                .monoBox()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Finish roll early"))
-        }
+    private func askFinish() {
+        env.ask = Ask(
+            title: say("finish.title"), text: say("finish.text", model.capacity - model.exposedCount), yes: say("finish.yes")
+        ) { model.finishEarly() }
     }
 }
 
-/// Four amber corner brackets, 20pt long.
-private nonisolated struct FramingBrackets: Shape {
-    func path(in rect: CGRect) -> Path {
-        let length: CGFloat = 20
-        var path = Path()
-        for (x, dx) in [(rect.minX, length), (rect.maxX, -length)] {
-            for (y, dy) in [(rect.minY, length), (rect.maxY, -length)] {
-                path.move(to: CGPoint(x: x + dx, y: y))
-                path.addLine(to: CGPoint(x: x, y: y))
-                path.addLine(to: CGPoint(x: x, y: y + dy))
+/// The edge numbers of the film in the camera: gone, now, still to come.
+private struct FrameTape: View {
+    let taken: Int
+    let capacity: Int
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(taken - 2 ... taken + 4, id: \.self) { number in
+                let isNow = number == taken + 1, isGone = number <= taken
+                Text(verbatim: (1 ... capacity).contains(number) ? "\(number)" : " ")
+                    .filmNumber(14, isNow ? Theme.onAccent : Color(hex: isGone ? 0x5F5047 : 0xA08D7D))
+                    .strikethrough(isGone && number > 0)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 3)
+                    .background { if isNow, number <= capacity { RoundedRectangle(cornerRadius: 6).fill(Theme.accent).padding(.horizontal, 4) } }
             }
         }
-        return path
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .padding(.vertical, 9)
+        .overlay(alignment: .top) { Holes(hole: CGSize(width: 7, height: 3)).padding(.top, 3) }
+        .overlay(alignment: .bottom) { Holes(hole: CGSize(width: 7, height: 3)).padding(.bottom, 3) }
+        .background(Theme.film, in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityHidden(true)
     }
 }
 

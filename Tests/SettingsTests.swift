@@ -47,11 +47,11 @@ struct SettingsTests {
         #expect(SettingsModel.versionString(short: nil, build: nil) == "? (?)")
     }
 
-    @Test func ownedTextForNoneOneAndFullUnlock() async throws {
-        #expect(try await ownedText([]) == "No stocks owned")
-        #expect(try await ownedText([productID("trix400")]) == "1 stock owned")
-        #expect(try await ownedText([productID("trix400"), productID("hp5")]) == "2 stocks owned")
-        #expect(try await ownedText([catalog.fullUnlockID]) == "Full unlock active")
+    @Test func ownedTextCountsTheFreeFilmToo() async throws {
+        #expect(try await ownedText([]) == count("owned.some", 1))
+        #expect(try await ownedText([productID("trix400")]) == count("owned.some", 2))
+        #expect(try await ownedText([productID("trix400"), productID("hp5")]) == count("owned.some", 3))
+        #expect(try await ownedText([catalog.fullUnlockID]) == say("owned.all", 14))
     }
 
     @Test func legalLinksShareTheSiteBase() throws {

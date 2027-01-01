@@ -20,7 +20,8 @@ struct FocusOverlay: View {
 
     /// Vertical drag distance per 1/3 EV step.
     private static let pointsPerStep: CGFloat = 24
-    private static let reticleSize: CGFloat = 72
+    private static let reticleSize: CGFloat = 78
+    private static let glow = Color(hex: 0xFFD27A)
 
     var body: some View {
         GeometryReader { proxy in
@@ -46,8 +47,8 @@ struct FocusOverlay: View {
             }.onEnded { _ in dragStartBias = nil })
         }
         .accessibilityElement()
-        .accessibilityLabel(Text("Focus and exposure"))
-        .accessibilityHint(Text("Tap to focus. Drag up or down to adjust exposure."))
+        .accessibilityLabel(Text(say("focus.label")))
+        .accessibilityHint(Text(say("focus.hint")))
         .accessibilityValue(Text(verbatim: Self.format(bias)))
         .accessibilityAdjustableAction { direction in
             setBias(bias + (direction == .increment ? ExposureBias.step : -ExposureBias.step))
@@ -55,17 +56,23 @@ struct FocusOverlay: View {
     }
 
     private var reticleView: some View {
-        HStack(spacing: Theme.spacingS) {
-            Rectangle()
-                .strokeBorder(Theme.amber, lineWidth: 1.5)
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(Self.glow, lineWidth: 1.5)
                 .frame(width: Self.reticleSize, height: Self.reticleSize)
-            VStack(spacing: 2) {
-                Image(systemName: "sun.max")
-                Text(verbatim: Self.format(bias)).monoLabel(color: Theme.amber)
+            VStack(spacing: 6) {
+                Glyph("sun", 20)
+                Capsule().fill(Self.glow.opacity(0.5)).frame(width: 2, height: 84)
+                    .overlay {
+                        Circle().fill(Self.glow).frame(width: 12, height: 12)
+                            .offset(y: -CGFloat(bias / ExposureBias.range.upperBound) * 36)
+                    }
+                Text(verbatim: Self.format(bias)).letters(.smallStrong, size: 15, Self.glow).monospacedDigit()
             }
-            .foregroundStyle(Theme.amber)
+            .foregroundStyle(Self.glow)
         }
         .fixedSize()
+        .shadow(color: .black.opacity(0.5), radius: 2)
     }
 
     private func focus(at location: CGPoint, in size: CGSize) {
@@ -91,7 +98,7 @@ struct FocusOverlay: View {
         }
     }
 
-    private static func format(_ ev: Double) -> String {
-        ev == 0 ? "0" : ev.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()))
+    static func format(_ ev: Double) -> String {
+        ev == 0 ? "0" : ev.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()).locale(Look.shared.locale))
     }
 }

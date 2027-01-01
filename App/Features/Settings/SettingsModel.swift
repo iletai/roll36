@@ -18,9 +18,9 @@ enum CameraDefaultZoom: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .mm28: "28mm (1.0x)"
-        case .mm35: "35mm (1.25x)"
-        case .mm50: "50mm (1.8x)"
+        case .mm28: "28"
+        case .mm35: "35"
+        case .mm50: "50"
         }
     }
 }
@@ -48,13 +48,6 @@ nonisolated enum CameraFrameAspect: String, CaseIterable, Identifiable {
     // swiftlint:enable identifier_name
 
     var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .ratio4_3: "4:3 (Cảm biến chuẩn)"
-        case .ratio3_2: "3:2 (Film 35mm cổ điển)"
-        case .ratio1_1: "1:1 (Vuông)"
-        }
-    }
 }
 
 /// Testable logic behind `SettingsView`: display strings and the delete-all flow.
@@ -76,12 +69,8 @@ final class SettingsModel {
     }
 
     static func ownedText(for entitlements: EntitlementStore) -> String {
-        if entitlements.hasFullUnlock { return String(localized: "Full unlock active") }
-        switch entitlements.ownedStockIDs.count {
-        case 0: return String(localized: "No stocks owned")
-        case 1: return String(localized: "1 stock owned")
-        case let count: return String(localized: "\(count) stocks owned")
-        }
+        if entitlements.hasFullUnlock { return say("owned.all", FilmCatalog.all.count) }
+        return count("owned.some", FilmCatalog.all.count { entitlements.isUnlocked(stockID: $0.id) })
     }
 
     /// Removes every roll and image file. The free-import counter (`importsUsed`) is deliberately left alone:
@@ -91,9 +80,9 @@ final class SettingsModel {
         defer { isDeleting = false }
         do {
             try await env.deleteEverything()
-            deleteMessage = String(localized: "All rolls and photos were deleted.")
+            deleteMessage = say("delete.done")
         } catch {
-            deleteMessage = String(localized: "Something went wrong. Try again.")
+            deleteMessage = say("wrong")
         }
     }
 }

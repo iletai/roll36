@@ -24,7 +24,7 @@ final class ImportViewModel {
     /// Retained downscaled copy of the original unedited photo for instant Before/After comparison.
     private(set) var originalThumbnail: UIImage?
     private(set) var isPreviewing = false
-    private(set) var errorMessage: LocalizedStringKey?
+    private(set) var errorMessage: String?
     /// Free imports left; nil when unlimited.
     private(set) var remaining: Int?
     var paywall: PaywallRequest?
@@ -40,9 +40,9 @@ final class ImportViewModel {
     private static let previewDimension: CGFloat = 1080
     private static let debounce = Duration.milliseconds(150)
 
-    init(env: AppEnvironment) {
+    init(env: AppEnvironment, film: FilmProfile? = nil) {
         self.env = env
-        stock = env.selectedStock
+        stock = film ?? env.selectedStock
         remaining = env.importQuota.remaining(isUnlocked: env.entitlements.isImportUnlimited)
     }
 
@@ -56,7 +56,7 @@ final class ImportViewModel {
     func isLocked(_ profile: FilmProfile) -> Bool { !env.entitlements.isUnlocked(stockID: profile.id) }
 
     func loadFailed() {
-        errorMessage = "Could not load that photo."
+        errorMessage = say("import.unreadable")
     }
 
     /// Loads a picked photo. Uses a generation counter so rapid picks or cancellation
@@ -131,7 +131,7 @@ final class ImportViewModel {
             refreshQuota()
             phase = .developed
         } catch {
-            errorMessage = "Development failed. Try again."
+            errorMessage = say("import.failed")
             phase = .ready
         }
     }

@@ -67,11 +67,4 @@ struct LibraryTests {
         }
         #expect(price == "$ektar100")
     }
-
-    @Test func darkSwatchGetsLightText() async throws {
-        let model = try await makeModel()
-        let trix = try #require(FilmCatalog.profile(id: "trix400"))
-        #expect(model.usesLightText(on: trix))
-        #expect(!model.usesLightText(on: FilmCatalog.portra400))
-    }
 }

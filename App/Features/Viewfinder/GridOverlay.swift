@@ -4,7 +4,7 @@ import SwiftUI
 struct GridOverlay: View {
     var body: some View {
         ThirdsLines()
-            .stroke(Theme.text.opacity(0.35), lineWidth: Theme.lineWidth)
+            .stroke(.white.opacity(0.4), lineWidth: 0.5)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

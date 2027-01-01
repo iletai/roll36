@@ -15,14 +15,14 @@ enum LibraryFilter: CaseIterable {
         }
     }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .all: "All (\(FilmCatalog.all.count))"
-        case .colorNegative: "Color negative"
-        case .blackAndWhite: "B&W mono"
-        case .night: "Night"
-        case .expired: "Expired"
-        case .slide: "Slide"
+        case .all: say("shelf.all", FilmCatalog.all.count)
+        case .colorNegative: say("shelf.colour")
+        case .blackAndWhite: say("shelf.mono")
+        case .night: say("shelf.night")
+        case .expired: say("shelf.expired")
+        case .slide: say("shelf.slide")
         }
     }
 }
@@ -46,11 +46,10 @@ struct LibraryModel {
         guard entitlements.isUnlocked(stockID: profile.id) else { return .locked(price: stockPrice(profile.id)) }
         return profile.id == selectedStockID ? .loaded : .owned
     }
+}
 
-    /// Dark swatches need light text on the card panel.
-    func usesLightText(on profile: FilmProfile) -> Bool {
-        let hex = profile.swatchHex
-        let luma = 0.299 * Double((hex >> 16) & 0xFF) + 0.587 * Double((hex >> 8) & 0xFF) + 0.114 * Double(hex & 0xFF)
-        return luma < 110
-    }
+enum FilmCardState {
+    case owned
+    case locked(price: String)
+    case loaded
 }

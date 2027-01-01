@@ -23,6 +23,7 @@ nonisolated enum ColorCubeBuilder {
     }
 
     static func transform(_ rgb: SIMD3<Double>, _ p: FilmProfile) -> SIMD3<Double> {
+        if let pivot = p.pivot { return bent(rgb, p, pivot: pivot) }
         var c = rgb
 
         // 1. Contrast around pivot 0.18 (keeps midtones stable)
@@ -47,6 +48,46 @@ nonisolated enum ColorCubeBuilder {
 
         // 6. Clamp
         return c.clamped(lowerBound: .zero, upperBound: .one)
+    }
+
+    // MARK: - Looks of 1.1
+
+    private static func bent(_ rgb: SIMD3<Double>, _ p: FilmProfile, pivot: Double) -> SIMD3<Double> {
+        // 1. Colour layers take a little from each other; a black and white film sums them up.
+        var c = SIMD3((p.mix[0] * rgb).sum(), (p.mix[1] * rgb).sum(), (p.mix[2] * rgb).sum())
+        if p.isMonochrome { c = SIMD3(repeating: (c * p.grey).sum()) }
+        c = c.clamped(lowerBound: .zero, upperBound: .one)
+
+        // 2. S-curve: shadows and highlights bend instead of being cut off
+        c = SIMD3(curve(c.x, p.contrast, pivot), curve(c.y, p.contrast, pivot), curve(c.z, p.contrast, pivot))
+
+        // 3. Base colour of the film, faded blacks
+        c = c * p.gain + p.lift
+        c = c * (1 - p.fade) + p.fade * 0.55
+
+        // 4. Split tone
+        let w = smoothstep(0.1, 0.9, luminance(c))
+        c *= 1 + (p.shadowTint * (1 - w) + p.highlightTint * w - 1) * p.tintStrength
+
+        // 5. Saturation
+        if !p.isMonochrome {
+            let l = SIMD3(repeating: luminance(c))
+            c = l + (c - l) * p.saturation
+        }
+
+        // 6. Soft shoulder: a bright sky keeps its tone
+        return SIMD3(shoulder(c.x), shoulder(c.y), shoulder(c.z)).clamped(lowerBound: .zero, upperBound: .one)
+    }
+
+    private static func curve(_ x: Double, _ contrast: Double, _ pivot: Double) -> Double {
+        guard contrast > 1.0001 else { return (x - pivot) * contrast + pivot }
+        let steepness = 5 * (contrast - 1) + 0.6
+        func s(_ v: Double) -> Double { 1 / (1 + exp(-steepness * (v - pivot))) }
+        return (s(x) - s(0)) / (s(1) - s(0))
+    }
+
+    private static func shoulder(_ x: Double) -> Double {
+        x > 0.9 ? 0.9 + 0.1 * (1 - exp(-(x - 0.9) / 0.1)) : x
     }
 
     private static func luminance(_ c: SIMD3<Double>) -> Double {

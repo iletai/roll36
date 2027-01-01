@@ -1,37 +1,36 @@
 #if DEBUG
-    import ImageIO
     import os
     import SwiftData
     import SwiftUI
     import UIKit
-    import UniformTypeIdentifiers
 
-    /// Debug-only demo data for the App Store screenshots (scripts/screenshots/capture.sh).
-    /// Launch with `-demoSeed`; the sample photos are copied into `Documents/DemoPhotos/` by the script.
+    /// Debug-only demo data for the App Store screenshots (scripts/screenshots.sh).
+    /// Launch with `-demoSeed`.
     /// Compiled out of Release builds, so shipping builds never look at launch arguments for this.
     enum DemoSeed {
         nonisolated static let isEnabled = CommandLine.arguments.contains("-demoSeed")
 
-        private nonisolated static let maxPixel = 1600
         private static let hour: TimeInterval = 3600
 
-        nonisolated static func photoURL(_ number: Int) -> URL {
-            URL.documentsDirectory.appending(path: "DemoPhotos/photo-\(number).jpg")
+        /// The scenes of the film shelf stand in for photos someone took.
+        private static let scenes = ["gold200", "portra400", "fuji400h", "provia100", "ultramax400", "portra800", "velvia50", "ektar100", "hp5", "cinestill800t"]
+
+        static func photoData(_ number: Int) -> Data? {
+            Art.picture(.plain, scenes[number % scenes.count])?.jpegData(compressionQuality: 0.9)
         }
 
-        nonisolated static func photoData(_ number: Int) -> Data? {
-            try? Data(contentsOf: photoURL(number))
-        }
+        /// Stand-in for the live picture in the simulator.
+        static var previewImage: UIImage? { Art.picture(.plain, "cinestill800t") }
 
-        /// Full-bleed stand-in for the live sensor in the simulator viewfinder.
-        static let previewImage = UIImage(contentsOfFile: photoURL(1).path)
+        /// `-seedImport`: the import screen opens with a photo, as if it had been picked.
+        static var importPhoto: Data? { CommandLine.arguments.contains("-seedImport") ? photoData(1) : nil }
 
         /// Seeds five rolls, one per state, when asked to and the store is empty (so relaunching is a no-op).
         static func seedIfNeeded(_ env: AppEnvironment) async {
             guard isEnabled, (try? env.repository.rolls().isEmpty) == true else { return }
             let variants = makeVariants()
             guard !variants.isEmpty else {
-                Log.app.error("Demo seed: no photos in Documents/DemoPhotos")
+                Log.app.error("Demo seed: no scenes")
                 return
             }
             let now = Date.now
@@ -43,20 +42,23 @@
                     RollSpec(stockID: "expiredGold", capacity: 24, frames: 24, created: now - 3 * hour)
                 )
                 developing.developStartedAt = now - 0.4 * RollRepository.developDuration
-                _ = try await shoot(env, variants, RollSpec(stockID: "cinestill800t", frames: 22, created: now - 4 * hour))
+                _ = try await shoot(env, variants, RollSpec(stockID: "ultramax400", frames: 22, created: now - 4 * hour))
                 let portra = try await shoot(
                     env,
                     variants,
                     RollSpec(stockID: "portra400", frames: 15, processed: true, created: now - 26 * hour)
                 )
                 portra.developStartedAt = now - 2 * hour
+                // What the roll of the sheet screen shows: a full roll.
+                let gold = try await shoot(env, variants, RollSpec(stockID: "gold200", frames: 36, processed: true, created: now - 30 * hour))
+                gold.developStartedAt = now - 2 * hour
                 let trix = try await shoot(
                     env,
                     variants,
                     RollSpec(stockID: "trix400", frames: 12, processed: true, created: now - 50 * hour, offset: 7)
                 )
                 trix.developStartedAt = now - 2 * hour
-                _ = try await shoot(env, variants, RollSpec(stockID: "portra400", frames: 12, isInCamera: true, created: now - 70 * hour))
+                _ = try await shoot(env, variants, RollSpec(stockID: "cinestill800t", frames: 12, isInCamera: true, created: now - 70 * hour))
                 try env.modelContainer.mainContext.save()
             } catch {
                 Log.app.error("Demo seed failed: \(error)")
@@ -90,41 +92,12 @@
             return roll
         }
 
-        /// 15 distinct portrait frames: each sample photo as is, cropped top-left and cropped bottom-right.
         private static func makeVariants() -> [Data] {
-            let crops: [(scale: CGFloat, anchor: CGPoint)] = [(1, .zero), (0.78, .zero), (0.78, CGPoint(x: 1, y: 1))]
-            let images = (1 ... 5).compactMap { photoData($0).flatMap(downscaled) }
-            return crops.flatMap { crop in
-                images.compactMap { image -> Data? in
-                    let width = CGFloat(image.width) * crop.scale, height = CGFloat(image.height) * crop.scale
-                    let rect = CGRect(
-                        x: (CGFloat(image.width) - width) * crop.anchor.x, y: (CGFloat(image.height) - height) * crop.anchor.y,
-                        width: width, height: height
-                    ).integral
-                    return image.cropping(to: rect).flatMap(jpeg)
-                }
-            }
-        }
-
-        private static func downscaled(_ data: Data) -> CGImage? {
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixel
-            ]
-            return CGImageSourceCreateWithData(data as CFData, nil)
-                .flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options as CFDictionary) }
-        }
-
-        private static func jpeg(_ image: CGImage) -> Data? {
-            let data = NSMutableData()
-            guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-            CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
-            return CGImageDestinationFinalize(destination) ? data as Data : nil
+            scenes.indices.compactMap(photoData)
         }
     }
 
-    /// Holds the UI back (plain black) until the demo store is seeded, so no screen ever reads half-seeded data.
+    /// Holds the UI back (plain ground) until the demo store is seeded, so no screen ever reads half-seeded data.
     struct DemoSeedGate<Content: View>: View {
         let env: AppEnvironment
         @ViewBuilder let content: () -> Content
@@ -134,7 +107,7 @@
             if isReady {
                 content()
             } else {
-                Color.black.ignoresSafeArea()
+                Theme.ground.ignoresSafeArea()
                     .task {
                         await DemoSeed.seedIfNeeded(env)
                         isReady = true

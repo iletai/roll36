@@ -14,11 +14,14 @@ final class DevelopReminder {
     }
 
     /// Asks for permission the first time a roll goes into the tank, when it is clear what the message is for.
+    /// Settings > "Tell me when a roll is ready".
+    static let key = "reminder.on"
+
     func schedule(rollID: UUID, film: String, readyAt: Date, now: Date = .now) {
-        guard let center, readyAt > now else { return }
+        guard let center, readyAt > now, UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Your roll is ready")
-        content.body = String(localized: "\(film) has finished developing. Come and see your frames.")
+        content.title = say("reminder.title")
+        content.body = say("reminder.text", film)
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, readyAt.timeIntervalSince(now)), repeats: false)
         let request = UNNotificationRequest(identifier: Self.prefix + rollID.uuidString, content: content, trigger: trigger)

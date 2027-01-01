@@ -26,8 +26,8 @@ struct CameraPreviewView: View {
     private var placeholder: some View {
         ZStack {
             Color(red: 0x17 / 255, green: 0x14 / 255, blue: 0x0F / 255)
-            Text("NO CAMERA (SIMULATOR)")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+            Text(verbatim: "no camera in the simulator")
+                .font(.system(size: 12))
                 .foregroundStyle(Color(red: 0x8A / 255, green: 0x80 / 255, blue: 0x72 / 255))
         }
     }

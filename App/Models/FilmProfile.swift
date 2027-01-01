@@ -18,7 +18,7 @@ nonisolated struct FilmProfile: Identifiable, Codable, Hashable, Sendable {
     let isFree: Bool
 
     // Tone
-    var contrast: Double // 0.80...1.40, pivot 0.18
+    var contrast: Double // 0.80...1.40, pivot 0.18 in the first look
     var saturation: Double // 0.0...1.40
     var lift: SIMD3<Double> // added to shadows, ~ -0.02...0.03
     var gain: SIMD3<Double> // multiplies highlights, ~ 0.96...1.04
@@ -45,4 +45,9 @@ nonisolated struct FilmProfile: Identifiable, Codable, Hashable, Sendable {
     let tagline: String
     let swatchHex: UInt32
     let frames: Int
+
+    // Look of 1.1 (FilmLooks); nil pivot = the maths of 1.0.
+    var pivot: Double?
+    var mix = [SIMD3<Double>(1, 0, 0), SIMD3<Double>(0, 1, 0), SIMD3<Double>(0, 0, 1)]
+    var grey = SIMD3<Double>(0.2126, 0.7152, 0.0722)
 }
