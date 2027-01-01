@@ -58,3 +58,5 @@ Config/Secrets.xcconfig
 
 # Claude Code agent worktrees
 .claude/
+
+__pycache__/

@@ -1,0 +1,8 @@
+{
+  "bundle_id": "com.lequangtrongtai.roll36",
+  "name": "ROLL 36",
+  "ascii_name": "ROLL36",
+  "version": "1.1.0",
+  "primary_locale": "vi",
+  "locales": { "vi": "vi", "en-US": "en" }
+}
