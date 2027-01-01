@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// Derived from `Roll` fields, never persisted (PLAN 7.2): avoids stale state after a kill and needs no migration.
 nonisolated enum RollState: Equatable, Sendable {
