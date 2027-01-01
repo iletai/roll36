@@ -11,6 +11,7 @@ final nonisolated class PaywallUITests: XCTestCase {
     @MainActor
     private func launchToLibrary() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let start = app.buttons["Start"]
         if start.waitForExistence(timeout: 30) { start.tap() }
