@@ -15,16 +15,20 @@ enum Letters {
 enum LetterStyle {
     case huge, title, heading, body, strong, small, smallStrong, button
 
-    fileprivate var shape: (size: CGFloat, weight: CGFloat, width: CGFloat, relative: Font.TextStyle) {
+    fileprivate struct Shape {
+        let size: CGFloat, weight: CGFloat, width: CGFloat, relative: Font.TextStyle
+    }
+
+    fileprivate var shape: Shape {
         switch self {
-        case .huge: (34, 720, 88, .largeTitle)
-        case .title: (30, 720, 88, .title)
-        case .heading: (22, 700, 90, .title2)
-        case .body: (16, 400, 100, .body)
-        case .strong: (16.5, 650, 100, .body)
-        case .small: (13.5, 430, 100, .footnote)
-        case .smallStrong: (14, 620, 100, .footnote)
-        case .button: (17, 650, 100, .headline)
+        case .huge: Shape(size: 34, weight: 720, width: 88, relative: .largeTitle)
+        case .title: Shape(size: 30, weight: 720, width: 88, relative: .title)
+        case .heading: Shape(size: 22, weight: 700, width: 90, relative: .title2)
+        case .body: Shape(size: 16, weight: 400, width: 100, relative: .body)
+        case .strong: Shape(size: 16.5, weight: 650, width: 100, relative: .body)
+        case .small: Shape(size: 13.5, weight: 430, width: 100, relative: .footnote)
+        case .smallStrong: Shape(size: 14, weight: 620, width: 100, relative: .footnote)
+        case .button: Shape(size: 17, weight: 650, width: 100, relative: .headline)
         }
     }
 }
