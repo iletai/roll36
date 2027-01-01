@@ -45,7 +45,8 @@ def find_bundle() -> dict | None:
 
 def find_app() -> dict | None:
     data = call("GET", f"/v1/apps?filter[bundleId]={BUNDLE_ID}")["data"]
-    return data[0] if data else None
+    # The filter also answers with ids that only start the same (…roll36.dev): take the exact one.
+    return next((a for a in data if a["attributes"]["bundleId"] == BUNDLE_ID), None)
 
 
 def check() -> None:
