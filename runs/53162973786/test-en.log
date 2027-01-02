@@ -1,0 +1,9 @@
+/Users/runner/work/ios-build-runner/ios-build-runner/src/App/DesignSystem/Typography.swift:18:28: error: Large Tuple Violation: Tuples should have at most 2 members (large_tuple)
+/Users/runner/work/ios-build-runner/ios-build-runner/src/Tests/FilmLooksTests.swift:7:44: error: Large Tuple Violation: Tuples should have at most 2 members (large_tuple)
+--- end of findings ---
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/ios-build-runner/ios-build-runner/src/ROLL36.xcodeproj
+/Users/runner/work/ios-build-runner/ios-build-runner/src/App/DesignSystem/Typography.swift:18:28: error: Large Tuple Violation: Tuples should have at most 2 members (large_tuple)
+/Users/runner/work/ios-build-runner/ios-build-runner/src/Tests/FilmLooksTests.swift:7:44: error: Large Tuple Violation: Tuples should have at most 2 members (large_tuple)
