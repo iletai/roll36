@@ -12,6 +12,10 @@ ROLL 36 is an analog film camera for iOS: you shoot a finite roll of 36 frames, 
 
 ## Conventions
 
+- Words people read: `App/Resources/copy.json` (vi + en), read with `say()` / `count()`. Never a literal in a view.
+- Colours, type, buttons, tabs, questions: `App/DesignSystem` only. Every screen in light and dark.
+- `FilmCatalog.firstLook` must never change: rolls shot on 1.0 depend on it (DECISIONS D9).
+- See every screen: runner task `screenshots` (`scripts/screenshots.sh`), one screen: `-demoSeed -screen <name>` (`DemoStage`).
 - iOS 18+, Swift 6 strict concurrency.
 - `project.yml` is the source of truth; run `xcodegen generate` after editing it (`*.xcodeproj` is not committed).
 - Environments Dev / Staging / Prod (Staging uses the Prod backend): schemes `ROLL36-Dev`, `ROLL36-Staging`, `ROLL36`; configs `{Debug,Release}-{Dev,Staging,Prod}`; per-env values only in `Config/{Dev,Staging,Prod}.xcconfig` (+ `Backend-Prod.xcconfig`). Read the env via `AppConfiguration.environment`. Never add schemes/configs outside this set.
