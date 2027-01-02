@@ -92,7 +92,7 @@ struct FocusOverlay: View {
     private func scheduleHide() {
         hideTask?.cancel()
         hideTask = Task {
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(for: .seconds(3)) // time to look at the picture before dragging
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.3)) { reticle = nil }
         }
