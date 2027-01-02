@@ -13,8 +13,8 @@ struct FilmDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Compare(name: film.displayName, tagsTop: 66) { FilmScene(film: film.id, kind: .plain) } after: { FilmScene(film: film.id) }
-                    .frame(height: 420)
+                Compare(name: film.displayName, tagsTop: 78, tagsEnd: 74) { FilmScene(film: film.id, kind: .plain) } after: { FilmScene(film: film.id) }
+                    .containerRelativeFrame(.vertical) { height, _ in max(340, height * 0.5) }
                     .overlay(alignment: .bottomTrailing) {
                         Canister(film: film.id, kind: .stand, width: 176).offset(x: 10, y: 46).allowsHitTesting(false)
                     }

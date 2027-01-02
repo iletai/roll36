@@ -22,16 +22,17 @@ struct LoadFilmView: View {
                 .id(film.id)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .padding(.horizontal, Theme.pad).padding(.top, 14)
-                .frame(maxHeight: 360)
+                .frame(maxHeight: 480)
             shelf.padding(.top, -46)
             VStack(spacing: 8) {
                 Text(film.displayName).letters(.heading)
                 Text(say("film.\(film.id)")).letters(.body, Theme.soft).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                actions.padding(.top, 8)
+                Spacer(minLength: 8)
+                actions
             }
             .padding(.horizontal, Theme.pad).padding(.bottom, 8)
-            .frame(maxHeight: .infinity, alignment: .bottom)
+            .frame(height: 278) // the same for free and paid films, so the picture does not jump while swiping
         }
         .background(Theme.ground.ignoresSafeArea())
         .disabled(flow.isBusy)
@@ -44,7 +45,7 @@ struct LoadFilmView: View {
 
     private var shelf: some View {
         GeometryReader { space in
-            let item: CGFloat = min(space.size.width * 0.56, 236)
+            let item: CGFloat = min(space.size.width * 0.6, 256)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
                     ForEach(FilmCatalog.all) { film in
@@ -64,10 +65,11 @@ struct LoadFilmView: View {
                 .scrollTargetLayout()
             }
             .contentMargins(.horizontal, (space.size.width - item) / 2, for: .scrollContent)
+            .scrollClipDisabled()
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $shown, anchor: .center)
         }
-        .frame(height: 218)
+        .frame(height: 236)
     }
 
     @ViewBuilder private var actions: some View {

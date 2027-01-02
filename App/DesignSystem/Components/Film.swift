@@ -37,6 +37,8 @@ struct FilmStrip<Frames: View>: View {
 struct Compare<Before: View, After: View>: View {
     let name: String
     var tagsTop: CGFloat = 12
+    /// Room for a button in the top right corner.
+    var tagsEnd: CGFloat = 10
     @ViewBuilder let before: Before
     @ViewBuilder let after: After
     @State private var share = 0.42
@@ -64,7 +66,7 @@ struct Compare<Before: View, After: View>: View {
                     Spacer()
                     tag(name).opacity(share < 0.75 ? 1 : 0)
                 }
-                .padding(.horizontal, 10).padding(.top, tagsTop)
+                .padding(.leading, 10).padding(.trailing, tagsEnd).padding(.top, tagsTop)
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 4).onChanged { drag in

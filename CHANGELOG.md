@@ -21,7 +21,7 @@ All notable user-facing changes. Format: [Keep a Changelog](https://keepachangel
 
 ### Changed
 
-- Clearer, more distinct looks for rolls loaded from now on. Rolls loaded before keep the look they were shot with.
+- Clearer, more distinct colours for rolls loaded from now on, with the same grain as before. Rolls loaded before keep the look they were shot with.
 
 ## [1.0.1]
 

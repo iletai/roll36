@@ -67,7 +67,11 @@ final class AppEnvironment {
         self.defaults = defaults
         let since = defaults.object(forKey: Self.newLooksKey) as? Date ?? .now
         defaults.set(since, forKey: Self.newLooksKey)
-        newLooksSince = since
+        #if DEBUG
+            newLooksSince = DemoSeed.isEnabled ? .distantPast : since
+        #else
+            newLooksSince = since
+        #endif
         let saved = defaults.string(forKey: Self.selectedStockKey)
         self.selectedStockID = saved.flatMap(FilmCatalog.profile(id:))?.id ?? FilmCatalog.free.id
     }
