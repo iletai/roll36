@@ -1,0 +1,9 @@
+{
+ "apiFields": [
+  {"fieldId": "minimum_version", "name": "Bản thấp nhất được dùng (thấp hơn là bắt cập nhật)", "kind": "text", "required": true},
+  {"fieldId": "latest_version", "name": "Bản mới nhất trên App Store", "kind": "text", "required": true},
+  {"fieldId": "release_notes_vi", "name": "Có gì mới, tiếng Việt (mỗi dòng một ý)", "kind": "textArea", "required": false},
+  {"fieldId": "release_notes_en", "name": "Có gì mới, tiếng Anh (mỗi dòng một ý)", "kind": "textArea", "required": false}
+ ],
+ "customFields": []
+}

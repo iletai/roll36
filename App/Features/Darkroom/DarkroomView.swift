@@ -102,6 +102,7 @@ struct DarkroomView: View {
     }
 }
 
+@MainActor
 extension Roll {
     /// Name on its card.
     var title: String { isImportRoll ? say("import.roll") : FilmCatalog.profile(id: stockID)?.displayName ?? stockID }
