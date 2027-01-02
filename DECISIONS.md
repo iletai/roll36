@@ -30,3 +30,12 @@ PLAN §12.3 says locked stocks can be previewed and exports are watermarked. Imp
 
 ## D8. Navigation entry points
 Camera tab: top-right sliders button opens `SettingsView` (sheet). Darkroom header flask button opens `ImportView` (full screen cover). Locked stock or limit reached opens `PaywallView(highlightStockID:)` (sheet). Developed roll pushes `ContactSheetView(roll:)` inside the Darkroom `NavigationStack`. The service container is `AppEnvironment` (`@Environment(AppEnvironment.self)`).
+
+## D9. 1.1: what differs from PLAN and the Stitch screens
+- **Light and dark.** PLAN asks for a dark-only app. 1.1 has both ("light table by day, darkroom by night"); the camera stays dark in both so the picture is judged on a dark ground. `Look.shared.theme`.
+- **Words in `App/Resources/copy.json`**, not a string catalog: the app's language can be changed at once inside the app. `say(key, values…)`, `count(key, n)`. Only `InfoPlist.xcstrings` is left for iOS itself.
+- **Type**: Archivo (OFL, one variable file), set through `.letters(...)`; no system font in the interface.
+- **Two sets of film looks.** `FilmCatalog.firstLook(id:)` is what 1.0 developed with and never changes; `FilmLooks` is what rolls loaded since 1.1 get. `env.film(for:)` picks by the day the roll was loaded, so no roll changes its look after the update. No change to the SwiftData schema.
+- **Notification** when a roll is ready: asked for after the first roll goes into the tank, never at start.
+- **Version check** (`VersionWatch`, `cms/README.md`): reads one microCMS record with a GET-only key. No key, no net, or an odd answer: nothing is shown. It can only work from 1.1 on.
+- **Unfinished frames** are picked up by `rescueFrames` at start; a frame is never shown early by it.
