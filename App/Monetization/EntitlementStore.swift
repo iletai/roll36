@@ -14,6 +14,10 @@ protocol EntitlementSource {
 /// Live source over `Transaction.currentEntitlements` / `Transaction.updates`; only verified, non-revoked transactions count.
 struct StoreKitEntitlementSource: EntitlementSource {
     func currentProductIDs() async -> Set<String> {
+        #if DEBUG
+            // `-ownsAll`: the full set bought, for captures. Compiled out of Release builds.
+            if CommandLine.arguments.contains("-ownsAll") { return [ProductCatalog().fullUnlockID] }
+        #endif
         var ids = Set<String>()
         for await result in Transaction.currentEntitlements {
             if case let .verified(transaction) = result, transaction.revocationDate == nil {

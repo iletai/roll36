@@ -44,6 +44,15 @@ for t in light dark; do
   # shellcheck disable=SC2086
   shot "import-$t" $t 7 $S -screen import -seedImport
 done
+# The same screens with the full set bought (no prices): what the store pictures use. Last, since the app remembers it.
+for t in light dark; do
+  for name in load darkroom library detail settings; do
+    # shellcheck disable=SC2086
+    shot "$name-owned-$t" $t 5 $S -ownsAll -screen "$name"
+  done
+  # shellcheck disable=SC2086
+  shot "import-owned-$t" $t 7 $S -ownsAll -screen import -seedImport
+done
 ls "$OUT" | tr '\n' ' '
 if [ -n "$GONE" ]; then
   echo "error: the app ended on$GONE"
