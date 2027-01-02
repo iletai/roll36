@@ -60,3 +60,6 @@ Config/Secrets.xcconfig
 .claude/
 
 __pycache__/
+
+# Written by XcodeGen from project.yml
+App/Info.plist
